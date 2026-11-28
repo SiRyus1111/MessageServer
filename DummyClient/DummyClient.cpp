@@ -2,10 +2,18 @@
 //
 
 #include <iostream>
+#include "Network/WinsockHeader.h"
 
 int main()
 {
-    std::cout << "Hello World!\n";
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        std::cout << "winsock 초기화 실패, 에러 코드 : " << WSAGetLastError() << '\n';
+        return 1;
+    }
+
+    WSACleanup();
+    return 0;
 }
 
 // 프로그램 실행: <Ctrl+F5> 또는 [디버그] > [디버깅하지 않고 시작] 메뉴

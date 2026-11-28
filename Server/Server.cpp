@@ -1,10 +1,11 @@
 ﻿// Server.cpp : 서버의 실행부입니다. 구현부 아님. 단순 Server 객체를 사용해 실행만 합니다.
 
 #include <iostream>
+#include "Network/WinsockHeader.h"
 
 int main()
 {
-    std::cout << "Hello World!\n";
+    PrintTest();
 }
 
 // 프로그램 실행: <Ctrl+F5> 또는 [디버그] > [디버깅하지 않고 시작] 메뉴
