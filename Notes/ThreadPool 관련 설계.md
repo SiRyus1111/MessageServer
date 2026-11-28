@@ -4,7 +4,7 @@
 
 `ThreadPool` 객체는 작업을 받아서 처리하는 스레드들이 모여있는 객체이다.
 
-- `Thread`은 `ITasks` ITask Queue를 소유한다.
+- `Thread`은 `ITasks` Task Queue를 소유한다.
 - `ITasks`에 새 `ITask`가 `Push()`되면 한 스레드가 해당 작업을 `Pop()` 후 실행한다.
   - 이 과정은 CV를 통해 구현된다.
 - 각 스레드들을 보관하는 `threads` vector를 소유한다.
