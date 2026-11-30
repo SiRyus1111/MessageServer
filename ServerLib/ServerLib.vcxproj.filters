@@ -24,10 +24,52 @@
     <ClInclude Include="Network\WinsockHeader.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="Contents\ThreadPool.h">
+      <Filter>Contents</Filter>
+    </ClInclude>
+    <ClInclude Include="Contents\ITask.h">
+      <Filter>Contents</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\IOCPCore.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Session\ClientSession.h">
+      <Filter>Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\SocketWrapper.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Utility\LineLogger.h">
+      <Filter>Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Utility\Types.h">
+      <Filter>Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Packet\Packet.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Network\WinsockHeader.cpp">
       <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Contents\ThreadPool.cpp">
+      <Filter>Contents</Filter>
+    </ClCompile>
+    <ClCompile Include="Contents\ITask.cpp">
+      <Filter>Contents</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\IOCPCore.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Session\ClientSession.cpp">
+      <Filter>Session</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\SocketWrapper.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Packet\Packet.cpp">
+      <Filter>Packet</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
