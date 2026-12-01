@@ -90,7 +90,7 @@ struct OVERLAPPEDEx : public OVERLAPPED {
 2. `IOCPCore`의 송수신 스레드에서 `GQCS()`를 호출해서 해당 `WSARecv()`의 결과를 받음
 (하나의 버퍼에 헤더랑 페이로드를 둘 다 받음, 
 충분히 송신이 안 되었으면 반복적으로 같은 버퍼에 오프셋을 이동시킨 채 계속 받음.)
-3. `IOCPCore`의 송수신 스레드에서 받은 데이터로 패킷을 조립함
+3. `IOCPCore`의 송수신 스레드에서 받은 데이터로 패킷을 조립함(`memcpy()`로 복사)
 4. `IOCPCore`의 송수신 스레드에서 `ClientSession::HandlePacket()`을 호출해 패킷을 `ITask`로 바꿈
 5. `IOCPCore`의 송수신 스레드에서 `ITask`로 바꾼 패킷을 `ThreadPool::PushTask()`로 `Push()`함.
 6. 다시 `WSARecv()`를 걸어놓음
@@ -98,7 +98,7 @@ struct OVERLAPPEDEx : public OVERLAPPED {
 송신 과정은
 
 1. `ThreadPool::WorkerThread()`에서 `ClientSession::Send()`를 호출함
-2. `ClientSession::Send()`에서 패킷을 바이트열로 만들어서 버퍼에 담은 후 `ClientSession::is_sending`을 활성화하고 `ClientSession`의 소켓에 대해서 `WSASend()`를 호출함
+2. `ClientSession::Send()`에서 패킷을 `memcpy()`로 헤더->페이로드 순서로 버퍼에 담은 후 `ClientSession::is_sending`을 활성화하고 `ClientSession`의 소켓에 대해서 `WSASend()`를 호출함
 (버퍼에 송신할 패킷을 담고 있기 때문에 해당 `Send()`를 떠나도 괜찮음)
 (동시에 `WSASend()` 하면 안되므로 `is_sending` 플래그를 사용함)
 3. 중간에 송신이 다 되지 않은 경우 `IOCPCore`의 송수신 스레드에서 
@@ -148,10 +148,17 @@ Completion Key는 `ClientSession`입니다.
 `OVERLAPPEDEx` 객체는 `OVERLAPPED` 객체의 확장 객체입니다.
 
 ```cpp
+// I/O의 어느 부분을 수행하고 있는지 나타내는 열거형
+enum class IO_INFO {
+    HEADER_RECV, // Recv는 해당 패킷의 길이가 헤더에 담겨있으므로 헤더 / 페이로드 따로 받음
+    PAYLOAD_RECV,
+    PACKET_SEND // Send는 이미 해당 패킷의 길이를 알 수 있으므로 한꺼번에 보냄
+};
+
 struct OVERLAPPEDEx : public OVERLAPPED {
-    uint32_t SR_check;
+    IO_INFO io_info;
     WSABUF wsa_buf;
-    std::vector<std::byte> buf;
+    std::vector<std::byte> buffer;
     size_t done = 0; // 누적 송수신량
     std::shared_ptr<ClientSession> owner;
 };
@@ -159,15 +166,10 @@ struct OVERLAPPEDEx : public OVERLAPPED {
 
 먼저, `WSASend()` / `WSARecv()` 하기 전에 해당 객체의 값을 세팅합니다.
 
-```cpp
-OVERLAPPEDEx* client_connect_info{}; // 임시 이름
-client_connect_info->wsa_buf.len = /* 대충 보낼 패킷 / 받을 패킷의 길이 표기 */; // 헤더 / 페이로드 따로 보내고 받으려면 헤더의 길이만 적어서 쏘기(송수신 스레드에서 페이로드도 수신함)
-client_connect_info->wsa_buf.buf = client_connect_info->buf.data(); // 송수신될 버퍼를 해당 구조체의 buf 버퍼로 정함
-client_connect_info->SR_chech = /* 대충 Send인지 Recv인지 표시 */;
-```
+예를 들어, `wsa_buf.buf = buffer`라던지,
+`wsa_buf.len = sizeof(PacketHeader)`라던지..
 
-대충 이런 조작들을 해준 후,
-
+그 다음에
 `WSASend()` / `WSARecv()`를 호출하며
 `OVERLAPPEDEx::wsa_buf`를 송수신할 버퍼에 넣고,
 `OVERLAPPEDEx::overlapped`를 `OVERLAPPED`를 넣는 매개변수에 넣습니다.
@@ -184,6 +186,8 @@ client_connect_info->SR_chech = /* 대충 Send인지 Recv인지 표시 */;
 
 물론 조금 위험한 방식이긴 합니다..
 
+### `OVERLAPPEDEx` 객체의 수명 관리
+
 ## `IOCPCore`의 멤버
 
 (멤버 변수)
@@ -194,6 +198,47 @@ client_connect_info->SR_chech = /* 대충 Send인지 Recv인지 표시 */;
 
 - 송 / 수신 스레드와 그 하위 함수들
 - `const HANDLE&`로 CP 객체 핸들을 얻는 Getter 함수(해당 핸들은 수정되면 안되므로 상수 레퍼런스.)
-- `OVERLAPPEDEx`를 세팅해주는 함수
+  - 외부에서 `Comport`에 접근해야하는 부분(메인(`accept()`) 스레드의 `CreateIoCompletionPort()` 등)에서 사용
+- `OVERLAPPEDEx`를 세팅해주는 함수(실수 방지)
 
 ## 송 / 수신 스레드의 설계
+
+일단, `GQCS()` 함수로
+
+- 송수신한 바이트 수(`bytes`)
+- `OVERLAPPEDEx` 객체로 변환 가능한 `OVERLAPPED` 객체
+- Completion Key인 `ClientSession*`
+
+를 얻습니다.
+
+그 후, `ClientSession*` 객체에서 해당 클라이언트 세션의 소켓을 얻습니다.
+그리고, `OVERLAPPEDEx` 객체에서 `io_info`를 얻어 해당 I/O 작업이 어떤 종류의 I/O 작업인지를 기준으로 조건문을 돌립니다.
+
+조건문 내부는 이렇습니다.
+(`OVERLAPPEDEx` 객체를 세팅하는 부분은 다루지 않습니다.)
+(헤더와 페이로드는 같은 버퍼를 사용합니다.)
+
+```text
+1. ex->io_info == HEADER_RECV
+  1-1. 모든 바이트를 못 받은 경우
+    - ex->io_info를 HEADER_RECV로 못 받은 부분부터 다시 WSARecv() 호출
+  1-2. 모든 바이트를 받은 경우
+    - ex->io_info를 PAYLOAD_RECV로 WSARecv() 호출
+
+2. ex->io_info == PAYLOAD_RECV
+  2-1. 모든 바이트를 못 받은 경우
+    - ex->io_info를 PAYLOAD_RECV로 못 받은 부분부터 다시 WSARecv() 호출
+  2-2. 모든 바이트를 맏은 경우
+    - memcpy()로 패킷 조립
+    - 패킷을 ITask로 변경
+    - ITask를 ThreadPool에 Push()
+    - 다시 ex->io_info를 HEADER_RECV로 WSARecv()를 호출
+
+3. ex->io_info == PACKET_SEND
+  2-1. 모든 바이트를 못 보낸 경우
+    - ex->io_info를 PACKET_SEND로 못 보낸 부분부터 다시 WSASend() 호출
+    - ClientSession::is_sending은 계속 true 유지
+  2-2. 모든 바이트를 보낸 경우
+    - SendQueue를 확인해서 패킷이 있을 경우 해당 패킷에 대해 WSASend() 호출
+    - ClientSession::is_sending은 false로 되돌림
+```

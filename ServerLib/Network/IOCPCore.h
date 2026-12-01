@@ -22,10 +22,16 @@ public:
 	void IoThread();
 };
 
+enum class IO_INFO {
+	HEADER_RECV,
+	PAYLOAD_RECV,
+	PACKET_SEND
+};
+
 struct OVERLAPPEDEx : public OVERLAPPED {
-	uint32_t SR_check;
+	IO_INFO io_info; // I/O의 어느 부분을 수행하고 있는지
 	WSABUF wsa_buf;
-	std::vector<std::byte> buf;
+	std::vector<std::byte> buffer;
 	size_t done = 0; // 누적 송수신량
 	std::shared_ptr<ClientSession> owner;
 	

@@ -12,10 +12,14 @@ void IOCPCore::IoThread() {
 		// reinterpret_cast 존나 강력하네ㅋㅋ
 		OVERLAPPEDEx* overlapped_ex = static_cast<OVERLAPPEDEx*>(overlapped);
 
-		if (overlapped_ex->SR_check == SEND) {
+		// TODO : I/O가 완료되면 실행할 코드 작성
+		if (overlapped_ex->io_info == IO_INFO::HEADER_RECV) {
 
 		}
-		else if (overlapped_ex->SR_check == RECV) {
+		else if (overlapped_ex->io_info == IO_INFO::PAYLOAD_RECV) {
+
+		}
+		else if (overlapped_ex->io_info == IO_INFO::PACKET_SEND) {
 
 		}
 		else {
