@@ -7,77 +7,6 @@
 
 일단 그 송 / 수신 스레드가 있을 객체를 해당 객체로 정합니다.
 
-## 간단 요약
-
-(Completion Key)
-
-송수신의 결과로 해당 소켓을 소유한 `ClientSession`에 조작을 할 것이기 때문에
-`ClientSession`을 Completion Key로 설정해서
-소켓의 송 / 수신이 완료될 시 소켓에 대응하는 `ClientSession`을 찾을 수 있게 한다.
-(`ClientSession`은 해당 소켓을 소유해야함, 다시 `WSASend()` / `WSARecv()`를 할 때 용)
-
-(IOCP에 추가로 필요한 부가정보 저장하는 법)
-
-`OVERLAPPED` 객체를 확장한 `OVERLAPPEDEx` 객체를 사용한다.
-
-```cpp
-struct OVERLAPPEDEx : public OVERLAPPED {
-    uint32_t SR_check;
-    WSABUF wsa_buf;
-    std::vector<std::byte> buf;
-    size_t done = 0; // 누적 송수신량
-    std::shared_ptr<ClientSession> owner;
-};
-```
-
-이러면 내부의 `overlapped` 객체의 주소를 사용해서
-`WSASend()` / `WSARecv()` 함수를 호출한다면
-`GQCS()`(`GetQueuedCompletionStatus()`) 함수를 호출했을 때
-뒤의 여러 필드들이 그대로 반환(사실상 반환 아님?)되는 `overlapped` 뒤에 위치해서,
-그걸 `OVERLAPPEDEx`로 읽으면 저 값들이 부활한다.
-
-저 값들은,
-
-- `SR_check` : Send인지 Recv인지 나타내는 정보
-- `wsa_buf` : 실제 송신 대상인 `WSABUF`
-- `std::vector<std::byte> buf` : `wsa_buf.buf`가 가리키고 있는 실제 송신 대상 버퍼
-- `done` : 누적 송수신량
-- `owner` : 송수신중 Completion Key인 `ClientSession`의 수명을 보장해주기 위한 스마트 포인터 참조
-
-이런 역할로,
-`WSARecv()` / `WSASend()`를 호출하는 곳과
-`GQCS()`를 호출하는 곳이 달라도 정보를 그대로 이어서 볼 수 있게 해준다.
-
-(스레드 구조)
-
-- `accept` 스레드(메인 스레드)
-  - 기본 세팅을 한다.
-  - `accept()` 후 해당 소켓을 송수신 스레드와 공유하는 CP에 등록한다.
-  - `WSARecv()`를 미리 불러놓는다.
-- 송수신 스레드
-  - `GQCS()`를 불러서 입출력의 결과를 받는다.
-  - `overlapped`를 `OVERLAPPEDEx`로 읽어서 부가 정보들을 부활시킨다.
-  - `OverlappedEx->SR_check`를 읽어서 입력의 결과인지 출력의 결과인지 확인한다.
-    - 입력의 결과라면, 완료된 입력을 처리하는 로직을 수행한다.
-    - 출력의 결과라면, 완료된 출력을 처리하는 로직을 수행한다.
-      - 출력을 처리하고 나서 다시 `WSARecv()`를 다시 불러놓는다.
-    - 만약 패킷의 일부만 송수신 됐을 경우, 
-    `done`(전의 `GQCS()`가 호출됐던 시점까지의 총 송수신량)
-    `wsa_buf.len`(이번 송수신함수 호출에서 보냈어야할 양)
-    `buf`(실제 버퍼, 이 버퍼의 주소를 기반으로 `wsa_buf->buf`를 수정하면 됨.)
-    (`GQCS()`가 별도로 반환한)`bytes`(이번 송수신에서 보낸 양)
-    를 활용해서
-    다시 `WSASend()` / `WSARecv()`를 처리한다.
-- `WSASend()`
-  - `WSASend()`는 외부 스레드에서 호출하는데,
-  다른 `WSASend()` 함수가 송수신 중에 `WSASend()`를 호출하면 안되므로
-  (중복 송수신 안됨)
-  `WSASend()`를 잠그는 플래그 변수(`is_sending`)와 뮤텍스를 만들어놓고
-  이미 `WSASend()`가 처리되고 있는 경우(`is_sending == true`)
-  따로 파놓은 송신 큐에 넣게 하고,
-  `WSASend()`로 인한 송수신 스레드의 송신 동작이 끝나기 전(`is_closing = false`로 설정)에
-  송신 큐가 비어있나 확인해서 남은 패킷까지 송신해주면 된다.
-
 ## `ClientSession`과의 역할 분리
 
 `ClientSession`도 송 / 수신 로직에 겹쳐있는만큼 두 객체의 역할 분리가 중요합니다.
@@ -115,8 +44,8 @@ EX. `IOCPCore`의 송수신 스레드에서
 그리고 두 객체 사이의 통신은 후술할 `OVERLAPPEDEx` 객체가 담당합니다.
 
 여기서 중요한 가정이 필요한데,
-패킷의 헤더와 페이로드가 일자로 이어져있다는 가정이다..
-이거 어떻게 구현하지
+패킷의 헤더와 페이로드가 일자로 이어져있다는 가정입니다..
+그냥 Zero-Copy를 포기하고 `memcpy()`로 옮기겠습니다..
 
 ### `WSASend()` / `WSARecv()`를 호출하는 곳
 
@@ -139,9 +68,20 @@ EX. `IOCPCore`의 송수신 스레드에서
 
 ## Completion Key
 
-Completion Key는 `ClientSession`입니다.
-해당 Completion Key가 도중에 사라지지 않도록,
-후술할 `OVERLAPPEDEx` 객체에 `shared_ptr<ClientSession>`을 담아서 수명을 보장해줍니다.
+~~Completion Key는 `ClientSession`입니다.~~
+~~해당 Completion Key가 도중에 사라지지 않도록,~~
+~~후술할 `OVERLAPPEDEx` 객체에 `shared_ptr<ClientSession>`을 담아서 수명을 보장해줍니다.~~
+
+Completion Key는 두지 않습니다. 소켓이 필요하다면,
+후에 설명할 `OVERLAPPEDEx` 객체의 `shared_ptr<ClientSession>` `owner`에서 소켓을 얻습니다.
+
+왜 이렇게 하냐면,
+`ClientSession`의 수명을 `OVERLAPPEDEx` 객체에서만 관리하게 하기 위해서입니다.
+별개의 Completion Key를 두면 `ClientSession`의 수명 관리가 복잡해집니다.
+
+그리고, Completion Key로는 생 포인터를 들고 있을 수 밖에 없습니다.
+그렇기 때문에, Completion Key에 대한 수명 문제가 발생할 수 있습니다.
+`OVERLAPPEDEx`에 몰아넣는 방식은 이런 문제를 피할 수 있습니다.
 
 ## `OVERLAPPEDEx`
 
@@ -156,11 +96,11 @@ enum class IO_INFO {
 };
 
 struct OVERLAPPEDEx : public OVERLAPPED {
-    IO_INFO io_info;
-    WSABUF wsa_buf;
-    std::vector<std::byte> buffer;
+    IO_INFO io_info; // 해당 IO가 무슨 종류의 IO인지
+    WSABUF wsa_buf; // 실제 WSASend() / WSARecv()에 넣을 버퍼
+    std::vector<std::byte> buffer; // wsa_buf.buf
     size_t done = 0; // 누적 송수신량
-    std::shared_ptr<ClientSession> owner;
+    std::shared_ptr<ClientSession> owner; // Completion Key 수명 보호용
 };
 ```
 
@@ -188,6 +128,35 @@ struct OVERLAPPEDEx : public OVERLAPPED {
 
 ### `OVERLAPPEDEx` 객체의 수명 관리
 
+이건 `ClientSession`이 해당 객체의 원본을 소유하는 식으로 해결하려 합니다.
+물론, `WSASend()` / `WSARecv()`는 동시에 실행될 수 있으므로
+`Send()`용 / `Recv()` 용을 분리해야합니다.
+(`WSARecv()`는 구조상 동시에 실행될 수 없고,
+`WSASend()`는 동시에 실행될 수 있으나 그런건 막을 생각입니다.)
+
+왜 그렇게 하냐면,
+`ClientSession`과 `OVERLAPPEDEx`의 수명을 동기화하기 위해서입니다.
+`ClientSession` / `OVERLAPPEDEx`의 수명을 따로 관리하면
+`OVERLAPPEDEx` 객체가 삭제되었는데 송수신이 계속 이어져서 UAF가 발생하는 등의 문제가 발생할 수 있습니다.
+그래서 `ClientSession`이 `OVERLAPPEDEx`를 값으로 소유함으로써,
+`ClientSession`과 `OVERLAPPEDEx`의 수명을 동기화하려 합니다.
+
+그리고, `ClientSession`이 종료해야하는 상황일 때,
+
+1. `IOCPCore` 쪽에서 종료를 트리거하는 경우
+    - `ClientSession::TryToClose()` 함수를 호출하고 `OVERLAPPEDEx::owner` 포인터를 무효화합니다.
+2. `ThreadPool` 쪽에서 종료를 트리거하는 경우
+    - `ClientSession::TryToClose()` 함수를 호출하고 `OVERLAPPEDEx::owner` 포인터를 무효화합니다.
+    - `TryToClose()`에서 `shutdown()`을 호출하게 되는데,
+    그 `shutdown()`을 트리거로 소켓의 `WSARecv()` / `WSASend()`가 호출됩니다.
+
+어떤 경우에도 `OVERLAPPEDEx::owner`를 무효화해야하네요..
+이럴바엔 그냥 `TryToClose()` 함수에서 `OVERLAPPEDEx::owner`를 무효화하게 해버릴까 싶기도 합니다.
+
+#### `IoThread`가 `OVERLAPPEDEx` 객체들을 어떻게 획득할 수 있을까?
+
+일단 `recv_overlapped`
+
 ## `IOCPCore`의 멤버
 
 (멤버 변수)
@@ -201,22 +170,23 @@ struct OVERLAPPEDEx : public OVERLAPPED {
   - 외부에서 `Comport`에 접근해야하는 부분(메인(`accept()`) 스레드의 `CreateIoCompletionPort()` 등)에서 사용
 - `OVERLAPPEDEx`를 세팅해주는 함수(실수 방지)
 
-## 송 / 수신 스레드의 설계
+## 송 / 수신 스레드(`IoThread()`)의 설계
 
 일단, `GQCS()` 함수로
 
 - 송수신한 바이트 수(`bytes`)
 - `OVERLAPPEDEx` 객체로 변환 가능한 `OVERLAPPED` 객체
-- Completion Key인 `ClientSession*`
+  - 여기엔 `shared_ptr<ClientSession>`이 들어있습니다.
 
 를 얻습니다.
 
-그 후, `ClientSession*` 객체에서 해당 클라이언트 세션의 소켓을 얻습니다.
+그 후, `OVERLAPPEDEx::owner` 객체에서 해당 클라이언트 세션의 소켓을 얻습니다.
 그리고, `OVERLAPPEDEx` 객체에서 `io_info`를 얻어 해당 I/O 작업이 어떤 종류의 I/O 작업인지를 기준으로 조건문을 돌립니다.
 
 조건문 내부는 이렇습니다.
 (`OVERLAPPEDEx` 객체를 세팅하는 부분은 다루지 않습니다.)
 (헤더와 페이로드는 같은 버퍼를 사용합니다.)
+(송신과 수신은 다른 `OVERLAPPEDEx` 객체를 사용합니다.)
 
 ```text
 1. ex->io_info == HEADER_RECV
@@ -240,5 +210,45 @@ struct OVERLAPPEDEx : public OVERLAPPED {
     - ClientSession::is_sending은 계속 true 유지
   2-2. 모든 바이트를 보낸 경우
     - SendQueue를 확인해서 패킷이 있을 경우 해당 패킷에 대해 WSASend() 호출
-    - ClientSession::is_sending은 false로 되돌림
+    - 더 이상 SendQueue에 송신할 패킷이 없을 때 ClientSession::is_sending을 false로 되돌림
 ```
+
+아, 그리고 이게 `WSASend()` 부분에서
+`SendQueue`에 `Push()` / `Pop()` 하는 부분과 `ClientSession::is_sending = true`하는 부분은 원자적으로 수행되어야 레이스가 발생하지 않습니다.
+
+`is_sending == true`를 확인하는 부분과 `SendQueue`에 `Push()`하는 부분 사이에 다른 스레드가 `is_sending`을 `false`로 설정하게 되면
+`is_sending`이 `false`인데 `SendQueue`에는 보낼 패킷이 남아있어
+해당 패킷이 송신되지 않는 문제가 발생하기 때문입니다.
+
+## `IOCPCore`의 종료 절차
+
+이것도 솔직히 스레드 풀이랑 비슷하다고 생각합니다.
+다른 점은, `CV`를 사용하지 않고 `CP`를 사용한다는 점이라고 할 수 있겠습니다.
+
+필요한 동작은 다음과 같습니다.
+
+- 생성된 스레드들을 모두 대기 해제시켜준다.
+- 생성된 스레드들이 확인하도록 `closing` 플래그를 `true`로 설정해준다.
+- 생성된 스레드들에 대해 모두 `join()` 해준다.
+
+근데 이거 어떻게 해야할지 모르겠습니다.
+노답임..
+
+- 생성된 스레드 대기 해제 : 모든 소켓에 대해 `shutdown()`을 날리면 되지 않을까요?
+- `closing` 플래그 설정 : 이게 문제입니다. 
+여기서 또 뮤텍스를 사용하게 되면 그냥 싱글 스레드로 돌리는 것과 다를 바가 없어질 것 같습니다..
+IOCP의 장점이 퇴색된다고나 할까?
+
+## 예외 처리가 필요한 부분
+
+전부 연결 종료하는 부분입니다.
+
+1. `WSASend()` / `WSARecv()`호출 후
+    - `WSASend()` / `WSARecv()`의 반환값이 `SOCKET_ERROR`
+      - `WSAGetLastError() == WSA_IO_PENDING`이 아닌 경우라면 `WSASend()` / `WSARecv()` 자체 실패.
+2. `GQCS()` 호출 후
+    - 반환값이 `FALSE`라면 두 가지 중 하나
+      - `OVERLAPPED*`이 객체를 가리키고 있으면 IOCP 자체 오류 / 타임아웃
+      - `OVERLAPPED*`이 객체를 기리키고 있지 않으면 비정상 종료 / I/O 실패
+3. 각 패킷 송수신 완료 후 처리 중
+    - (송수신한 바이트)`bytes == 0`이면 상대가 연결 종료

@@ -15,8 +15,8 @@
   - 해당 변수는 메인 스레드가 초기화함
 - 소켓을 감싼 객체
   - 해당 변수는 메인 스레드가 초기화함
-- **한 스레드만 송신 / 수신을 하게 하기 위한 `is_sending` `std::atomic` 플래그**
-- 송신 큐
+- **한 스레드만 송신 / 수신을 하게 하기 위한 `is_sending` 플래그**
+- 송신 큐(`send_queue`)
 - 송신 큐와 `is_sending`을 보호하기 위한 `std::mutex`
 - 해당 세션의 종료 상황을 나타내는 `std::atomic` 변수
 - 해당 세션의 닉네임을 나타내는 `std::string` 문자열
@@ -29,10 +29,14 @@
 - `ThreadPool`에서 해당 클라이언트로 송신한다는 의미의 추상화 함수 `Send()`
 - 한 스레드만 종료 절차를 수행할 수 있게 해주는 `TryToClose()`
 - 각 클라이언트 별 예외 핸들러(`HandleException()`)
-- 각 클라이언트 별 패킷 핸들러(`HandlePacket()`)
+- 패킷을 생성하는 함수(`GeneratePacket()`)
+- 패킷 핸들러(패킷을 `ITask`로 바꿔주는 함수)(`HandlePacket()`)
 - 매니저에 등록하는 함수(`RegisterToManager()`)
 
 `Recv()`는 `ClientSession`이 아닌 `IOCPCore`에서 해당 `ClientSession`의 `shared_ptr`을 가진 상태로 수행합니다.
+
+왜 패킷을 생성하는 함수와 패킷 핸들러를 해당 객체 내부에 놓냐면,
+해당 객체의 정보를 사용해서 `Packet`과 `ITask`를 생성하기 위함입니다.
 
 ### ClientSession과 Manager의 관계
 
