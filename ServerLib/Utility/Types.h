@@ -9,14 +9,10 @@
 
 using SessionID = uint64_t;
 
-const uint32_t MAX_NICKNAME_LENGTH = 32;
+const int32_t MAX_NICKNAME_LENGTH = 32;
 const SessionID INITIAL_SESSION_ID = 0;
 const uint16_t SERVER_PORT = 9000;
-const uint32_t MAX_PAYLOAD_LENGTH = 1024;
-
-// IOCP / OVERLAPPEDEx / SR_check 용 상수들
-constexpr uint32_t SEND = 1;
-constexpr uint32_t RECV = 3;
+const int32_t MAX_PAYLOAD_LENGTH = 1024;
 
 const size_t POOL_THREAD_NUM = 8;
 

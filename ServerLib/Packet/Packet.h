@@ -5,7 +5,7 @@
 #include <vector>
 #include <cstddef>
 #include <winsock2.h>
-#include "Utility/Types.h"
+#include "../Utility/Types.h"
 
 #pragma comment(lib, "ws2_32.lib")
 
@@ -15,6 +15,8 @@ const int HEADER_LENGTH_SIZE = sizeof(uint32_t);
 
 const int HEADER_NICKNAME_SIZE = MAX_NICKNAME_LENGTH;
 const int HEADER_SIZE = HEADER_TYPE_SIZE + HEADER_LENGTH_SIZE + HEADER_NICKNAME_SIZE;
+
+const int32_t MAX_PACKET_SIZE = MAX_PAYLOAD_LENGTH + HEADER_SIZE;
 
 enum class PacketType : int32_t {
 	// 에러 메시지(음수)
