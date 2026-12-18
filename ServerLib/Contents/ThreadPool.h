@@ -23,20 +23,11 @@ public:
 			threads[i] = std::thread(&ThreadPool::WorkerThread, this);
 		}
 	}
-
 	~ThreadPool() {
-		{
-			std::lock_guard<std::mutex> lock(mtx);
-			closing = true;
-		}
-		cv.notify_all();
 
-		for (auto& thread : threads) {
-			if (thread.joinable()) {
-				thread.join();
-			}
-		}
 	}
+
+	void CloseThreadPool();
 
 	void WorkerThread();
 	void PushTask(std::shared_ptr<ITask> task);

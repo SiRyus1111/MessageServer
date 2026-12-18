@@ -33,3 +33,17 @@ void ThreadPool::PushTask(std::shared_ptr<ITask> task) {
 	}
 	cv.notify_one();
 }
+
+void ThreadPool::CloseThreadPool() {
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		closing = true;
+	}
+	cv.notify_all();
+
+	for (auto& thread : threads) {
+		if (thread.joinable()) {
+			thread.join();
+		}
+	}
+}
