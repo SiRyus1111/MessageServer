@@ -15,23 +15,30 @@
   - 해당 변수는 메인 스레드가 초기화함
 - 소켓을 감싼 객체
   - 해당 변수는 메인 스레드가 초기화함
-- **한 스레드만 송신 / 수신을 하게 하기 위한 `is_sending` 플래그**
+- **한 스레드만 송신을 하게 하기 위한 `is_sending` 플래그**
 - 송신 큐(`send_queue`)
 - 송신 큐와 `is_sending`을 보호하기 위한 `std::mutex`
 - 해당 세션의 종료 상황을 나타내는 `std::atomic` 변수
 - 해당 세션의 닉네임을 나타내는 `std::string` 문자열
 - 여러 스레드가 동시에 해당 클라이언트 세션의 상태를 바꿀 수 없게 하는 `std::mutex`
+- 비동기 I/O 종료 통지를 위한 `pending` / `closing` / 비동기 I/O 함수를 원자적으로 실행할 수 있게 해주는 `io_lifecycle_mutex`
+- 비동기 I/O 종료 통지를 위한 `io_lifecycle_cv`
+- 비동기 I/O 전용 `OVERLAPPEDEx` 객체 `send_overlapped_ex` / `recv_overlapped_ex`
 
 (락은 무조건 밖 -> 안으로 잠금.)
 
 (멤버 함수)
 
-- `ThreadPool`에서 해당 클라이언트로 송신한다는 의미의 추상화 함수 `Send()`
+- `ThreadPool`에서 해당 클라이언트로 송신한다는 의미의 추상화 함수 `SendPacket()`
 - 한 스레드만 종료 절차를 수행할 수 있게 해주는 `TryToClose()`
 - 각 클라이언트 별 예외 핸들러(`HandleException()`)
 - 패킷을 생성하는 함수(`GeneratePacket()`)
 - 패킷 핸들러(패킷을 `ITask`로 바꿔주는 함수)(`HandlePacket()`)
 - 매니저에 등록하는 함수(`RegisterToManager()`)
+- 비동기 I/O 종료 통지를 위한 설계에서 필요한
+  - `FinishIoIfClosing()`
+  - `PostSend()`
+  - `PostRecv()`
 
 `Recv()`는 `ClientSession`이 아닌 `IOCPCore`에서 해당 `ClientSession`의 `shared_ptr`을 가진 상태로 수행합니다.
 
