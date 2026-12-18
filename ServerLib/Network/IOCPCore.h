@@ -7,9 +7,12 @@
 #include <vector>
 #include <cstddef>
 #include <thread>
+#include <unordered_map>
 
 #include "../Utility/Types.h"
 #include "../Packet/Packet.h"
+
+class ClientSession;
 
 class IOCPCore {
 private:

@@ -101,10 +101,23 @@ void IOCPCore::IoThread() {
 		}
 		else if (overlapped_ex->io_info == IO_INFO::PACKET_SEND) {
 			if (overlapped_ex->wsa_buf.len > bytes) {
+				if (bytes == 0) {
+					// TODO : 상대의 연결 종료에 대한 오류 처리
+				}
+				overlapped_ex->io_info = IO_INFO::PACKET_SEND;
+				overlapped_ex->wsa_buf.len -= bytes;
+				overlapped_ex->wsa_buf.buf += bytes;
+				overlapped_ex->overlapped = OVERLAPPED{};
 
+				int send_res = WSASend(sock, &overlapped_ex->wsa_buf, 1, nullptr, flag, &overlapped_ex->overlapped, NULL);
+				if (send_res == SOCKET_ERROR) {
+					if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
+						// TODO : WSASend() 실패에 대한 오류 처리
+					}
+				}
 			}
 			else {
-
+				// 여기 무슨 코드 써야하지? 다 보낸 경우인데..
 			}
 		}
 		else {
