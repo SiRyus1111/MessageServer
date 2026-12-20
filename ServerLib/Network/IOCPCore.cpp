@@ -15,7 +15,7 @@ void IOCPCore::IoThread() {
 
 			}
 			else {
-
+				// TODO : 여기에서도 remain_io--를 해야하지 않을까?
 			}
 		}
 
@@ -33,11 +33,10 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf += bytes;
 				overlapped_ex->overlapped = OVERLAPPED{};
 				
-				int recv_res = WSARecv(sock, &overlapped_ex->wsa_buf, 1, nullptr, &flag, &overlapped_ex->overlapped, NULL);
-				if (recv_res == SOCKET_ERROR) {
-					if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
-						// TODO : WSARecv() 실패에 대한 오류 처리(단순 실패(WSA_IO_PENDING) 아님)
-					}
+				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+
+				if (recv_res == false) {
+					continue;
 				}
 				
 			}
@@ -55,11 +54,10 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf = reinterpret_cast<char*>(overlapped_ex->buffer.data()) + sizeof(PacketHeader);
 				overlapped_ex->overlapped = OVERLAPPED{};
 			 
-				int recv_res = WSARecv(sock, &overlapped_ex->wsa_buf, 1, nullptr, &flag, &overlapped_ex->overlapped, NULL);
-				if (recv_res == SOCKET_ERROR) {
-					if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
-						// TODO : WSARecv() 실패에 대한 오류 처리
-					}
+				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+
+				if (recv_res == false) {
+					continue;
 				}
 			}
 		}
@@ -73,11 +71,10 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf += bytes;
 				overlapped_ex->overlapped = OVERLAPPED{};
 
-				int recv_res = WSARecv(sock, &overlapped_ex->wsa_buf, 1, nullptr, &flag, &overlapped_ex->overlapped, NULL);
-				if (recv_res == SOCKET_ERROR) {
-					if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
-						// TODO : WSARecv() 실패에 대한 오류 처리
-					}
+				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+
+				if (recv_res == false) {
+					continue;
 				}
 			}
 			else {
@@ -91,11 +88,10 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf = reinterpret_cast<char*>(overlapped_ex->buffer.data());
 				overlapped_ex->overlapped = OVERLAPPED{};
 
-				int recv_res = WSARecv(sock, &overlapped_ex->wsa_buf, 1, nullptr, &flag, &overlapped_ex->overlapped, NULL);
-				if (recv_res == SOCKET_ERROR) {
-					if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
-						// TODO : WSARecv() 실패에 대한 오류 처리
-					}
+				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+
+				if (recv_res == false) {
+					continue;
 				}
 			}
 		}
@@ -109,11 +105,10 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf += bytes;
 				overlapped_ex->overlapped = OVERLAPPED{};
 
-				int send_res = WSASend(sock, &overlapped_ex->wsa_buf, 1, nullptr, flag, &overlapped_ex->overlapped, NULL);
-				if (send_res == SOCKET_ERROR) {
-					if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
-						// TODO : WSASend() 실패에 대한 오류 처리
-					}
+				bool send_res = overlapped_ex->owner->PostSend(overlapped_ex);
+
+				if (send_res == false) {
+					continue;
 				}
 			}
 			else {
@@ -121,7 +116,7 @@ void IOCPCore::IoThread() {
 			}
 		}
 		else {
-			// 예외 처리
+			// TODO : 예외 처리
 		}
 	}
 }

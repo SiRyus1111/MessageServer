@@ -12,14 +12,6 @@
 
 struct OVERLAPPEDEx;
 
-struct POST_IO_RESULT {
-	int io_res;
-	bool io_finish_res;
-
-	POST_IO_RESULT() : io_res(0), io_finish_res(false) {
-
-	}
-};
 class ClientSession {
 	SOCKET sock;
 
@@ -30,15 +22,17 @@ class ClientSession {
 	OVERLAPPEDEx* recv_overlapped_ex;
 	OVERLAPPEDEx* send_overlapped_ex;
 
-	size_t io_pending_num;
+	size_t remain_io;
 
 	std::atomic<bool> closing;
 
 	std::mutex io_lifecycle_mutex;
 	std::condition_variable io_lifecycle_cv;
+
+	bool FinishIoIfClosingLocked();
 public:
 	ClientSession(const SOCKET& _sock) 
-	: is_sending(false), sock(_sock), io_pending_num(0) {
+	: is_sending(false), sock(_sock), remain_io(0), closing(false) {
 		recv_overlapped_ex = new OVERLAPPEDEx;
 		send_overlapped_ex = new OVERLAPPEDEx;
 	}
@@ -50,10 +44,9 @@ public:
 	std::shared_ptr<Packet> GeneratePacket(std::vector<std::byte> byte_array) const;
 	std::shared_ptr<ITask> HandlePacket(std::shared_ptr<Packet> packet) const;
 
-	bool FinishIoIfClosing();
-	POST_IO_RESULT PostSend(OVERLAPPEDEx*& ex);
-	POST_IO_RESULT PostRecv(OVERLAPPEDEx*& ex);
+	void CompleteAsyncIo();
+	bool PostSend(OVERLAPPEDEx*& ex);
+	bool PostRecv(OVERLAPPEDEx*& ex);
 
 	bool TryToClose();
 };
-

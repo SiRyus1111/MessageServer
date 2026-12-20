@@ -26,6 +26,13 @@
 
 입니다.
 
+아참참, 그리고 전제는
+
+> 모든 비동기 송신은 한 번에 하나만 실행될 수 있고,
+> 모든 비동기 수신도 한 번에 하나만 실행될 수 있다.
+
+입니다. 이거 전제가 필요해요.
+
 ## 첫 번쨰 방법(폐기됨)
 
 `OVERLAPPEDEx` 객체는 `ClientSession`보단 `IOCPCore` 쪽에서 수명을 보장해줘야 한다고 생각합니다.
@@ -66,20 +73,20 @@
 
 이 방법은 이렇게 요약할 수 있습니다.
 
-1. `OVERLAPPEDEx` 객체는 각 클라이언트 세션이 동적 할당으로 가지고 있는다.
+1. `OVERLAPPEDEx` 객체는 각 `ClientSession`이 동적 할당으로 가지고 있는다.
 2. `ClientSession` 내에 비동기 I/O 시 1 증가하고 비동기 I/O 완료 시 1 감소하는 `pending` 카운터를 둔다.
     - 정확히는 비동기 I/O 실행과 다음 실행을 이어서 실행할 때는 감소시키지 않고,
     비동기 I/O가 완전히 종료된 상황에서만 감소시키는 형태이다.
 3. `ClientSession`에서 해당 객체 삭제를 트리거할 시, 먼저 새로운 비동기 I/O가 실행되는걸 막고,
 `pending` 카운터가 0이 될 때 까지 기다린다.
-   - `ClientSession`에 `closing` 변수를 두어 해당 변수를 보고 비동기 I/O를 더이상 실행할 수 없도록 한다.
+   - `ClientSession`에 `closing` 변수를 두어 I/O 스레드가 해당 변수를 보고 비동기 I/O를 더이상 실행할 수 없도록 한다.
    - `pending` 카운터가 0이 될 때 까지 기다리는 과정은 CV로 처리한다.
 4. `closing == true` / `pending == 0`이 된다면,
 두 `OVERLAPPEDEx` 객체는 수동으로 메모리 해제된다.
 이 과정에서 `OVERLAPPEDEx` 객체 내부의 `shared_ptr<ClientSession>`도 소멸된다.
 
 여기서 중요한건,
-`closing` 확인과 `pending` 증가 / 감소 / `WSASend()` / `WSARecv()`를 같은 뮤텍스 범위 안에 놓아야 한다는 점입니다.
+`closing` 확인과 `pending` 증가, 감소 / `WSASend()` / `WSARecv()`를 같은 뮤텍스 범위 안에 놓아야 한다는 점입니다.
 
 그렇지 않으면
 
@@ -118,9 +125,36 @@
 가 모두 진행되는 것이 올바르다고 판단해서,
 `ClientSession` 내에 이런 함수들을 만듭니다.
 
-- `FinishIoIfClosing()`
-- `PostRecv(OVERLAPPEDEx*&)`
-- `PostSend(OVERLAPPEDEx*&)`
+- `bool FinishIoIfClosing()` : `closing`을 검사하고 `closing == true`라면 `--pending`하고 `true` 반환하는 함수
+- `PostRecv(OVERLAPPEDEx*&)` : 말 그대로 송신 요청(`FinishIoIfClosing()` 함수가 내부에 있음)
+- `PostSend(OVERLAPPEDEx*&)` : 말 그대로 수신 요청(`FinishIoIfClosing()` 함수가 내부에 있음.)
+
+- 문제 : `pending`은 실행될 수 있는 비동기 I/O의 최대 갯수로, 비동기 I/O가 완전히 종료됐을 때만 감소되는데,
+첫 `WSARecv()`는 그렇다 쳐도, 첫 `WSASend()`에서는 어떻게 처리하지? 매번 `pending++`을 하는 코드는 좀 그런데..
+  - `WSARecv()`는 비동기 I/O가 완전히 종료됐을 때만 `pending`을 감소시키고, `WSASend()`는 매번 함수 호출마다 증감?
+  - 그냥 매번 `pending`을 증감하자..
+
+### 각 변수의 의미
+
+- `io_pending_num`(`pending`)(`remain_io`)(이름이 계속 바뀜) : `OVERLAPPEDEx`를 아직 쓰고 있는 I/O 흐름의 수
+(완료가 나와서 처리 중인 것도 포함.)
+  - 흐름이 끝날 때만 감소
+  - 감소시키는 시점은 그 `OVERLAPPEDEx`를 다 쓴 시점만
+  (그렇게 하지 않으면`TryToClose()`가 `OVERLAPPEDEx`를 먼저 지우게 됨..)
+- `closing` : 종료 상태, 더 이상 비동기 I/O가 걸릴 수 없음을 나타내는 플래그
+
+### 구현에서 마주친 문제
+
+1. `remain_io`를 입출력 완료마다 감소시키고, 입출력 시작마다 증가시키려 함.
+2. 그래서, 따로 `GQCS()` 직후마다 `remain_io`를 감소시키는 함수를 만들고 `FinishIoIfClosing()` 함수에서는 그냥 `closing == true` && `pending == 0`이면 `notify()`를 하려 함.
+3. 그러다가 `GQCS()` 직후마다 그렇게 하면 
+스레드 풀 스레드에서 `TryToClose()` 함수에서 먼저 `remain_io == 0`을 감지해서 
+`OVERLAPPEDEx` 객체가 지워져서 
+I/O 스레드에서 `OVERLAPPEDEx` 객체를 세팅하는 부분에서 
+댕글링 포인터로 ㅈ된다는 것을 깨달음
+4. 그래서 `remain_io--`과 `FinishIoIfClosing()`을 묶어야 한다는 결론에 도달함.(`remain_io`를 내리는 건 그 `OVERLAPPEDEx` 객체를 다 쓴 뒤에 해야함..)
+5. 결국 `remain_io`를 계속 유지하다 필요할 때 감소시키는 것으로 변경(원점회귀)함.
+6. 그런데 `WSASend()`만 첫 번째 호출 때에만 `pending`을 올려야한다는 것을 깨달음
 
 ### 의사 코드
 
@@ -147,17 +181,22 @@ delete ex_send;
 delete ex_recv;
 
 
-// I/O 스레드(일부)(ClientSession의 함수..)
+// I/O 스레드(일부)(ClientSession의 FinishIoIfClosing() / PostRecv() / PostSend() 참고)
 
+// 비동기 I/O 완료 시
+std::lock_guard<std::mutex> lock(mtx);
+pending--;
+
+// 다음 비동기 I/O 진행 시
 std::lock_guard<std::mutex> lock(mtx);
 if (closing.load() == true) {
-    if (--pending == 0) {
+    if (pending == 0) {
         cv.notify_all();
     }
-    return false;
+    continue;
 }
-return true;
 
 // 대충 WSASend()를 위한 준비(안 무거움)
+pending++;
 WSASend(); // WSARecv()도 해당됨.
 ```

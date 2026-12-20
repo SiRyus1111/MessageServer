@@ -95,11 +95,11 @@ enum class IO_INFO {
     PACKET_SEND // Send는 이미 해당 패킷의 길이를 알 수 있으므로 한꺼번에 보냄
 };
 
-struct OVERLAPPEDEx : public OVERLAPPED {
+struct OVERLAPPEDEx {
+    OVERLAPPED overlapped;
     IO_INFO io_info; // 해당 IO가 무슨 종류의 IO인지
     WSABUF wsa_buf; // 실제 WSASend() / WSARecv()에 넣을 버퍼
     std::vector<std::byte> buffer; // wsa_buf.buf
-    size_t done = 0; // 누적 송수신량
     std::shared_ptr<ClientSession> owner; // Completion Key 수명 보호용
 };
 ```
@@ -108,6 +108,7 @@ struct OVERLAPPEDEx : public OVERLAPPED {
 
 예를 들어, `wsa_buf.buf = buffer`라던지,
 `wsa_buf.len = sizeof(PacketHeader)`라던지..
+**`io_info = IN_INFO::HEADER_RECV`**라던지..
 
 그 다음에
 `WSASend()` / `WSARecv()`를 호출하며
@@ -116,52 +117,75 @@ struct OVERLAPPEDEx : public OVERLAPPED {
 
 이러면 `GQCS()`를 호출했을 때 `overlapped`의 주소부터 `OVERLAPPEDEx`로 확장해서 읽으면
 
-- 송 / 수신한 데이터 정보(`buf`)
+- 송 / 수신한 데이터 정보(`buf` / `wsa_buf.buf`)
 - 송 / 수신한 길이 정보(이건 별개의 변수로 해결)
-- 누적 송 / 수신한 길이 정보(`done`)
 - 송 / 수신할 길이 정보(`wsa_buf.len`)
-- 송 / 수신중 뭘 하고있었는지(`SR_check`)
+- 어느 송 / 수신을 하고있었는지(`io_info`)
+- 어떤 `ClientSession`에 대한 송 / 수신인지(`owner`)
 
 를 다 알 수 있습니다.
 
-물론 조금 위험한 방식이긴 합니다..
+물론 이렇게 구조체를 확장해서 읽는 방식이 조금 위험한 방식이긴 합니다..
 
 ### `OVERLAPPEDEx` 객체의 수명 관리
 
-이건 `ClientSession`이 해당 객체의 원본을 소유하는 식으로 해결하려 합니다.
-물론, `WSASend()` / `WSARecv()`는 동시에 실행될 수 있으므로
-`Send()`용 / `Recv()` 용을 분리해야합니다.
-(`WSARecv()`는 구조상 동시에 실행될 수 없고,
-`WSASend()`는 동시에 실행될 수 있으나 그런건 막을 생각입니다.)
+**(이 파트는 폐기되었습니다. 이 파트의 내용은 과거의 발상입니다.)**
+**(현재는 [해당 문서](./OVERLAPPEDEx%20객체의%20생존%20설계.md)에서 이어서 `OVERLAPPEDEx` 객체의 수명에 대해 작성했습니다.)**
 
-왜 그렇게 하냐면,
-`ClientSession`과 `OVERLAPPEDEx`의 수명을 동기화하기 위해서입니다.
-`ClientSession` / `OVERLAPPEDEx`의 수명을 따로 관리하면
-`OVERLAPPEDEx` 객체가 삭제되었는데 송수신이 계속 이어져서 UAF가 발생하는 등의 문제가 발생할 수 있습니다.
-그래서 `ClientSession`이 `OVERLAPPEDEx`를 값으로 소유함으로써,
-`ClientSession`과 `OVERLAPPEDEx`의 수명을 동기화하려 합니다.
+여기서 중요한건 이겁니다.
 
-그리고, `ClientSession`이 종료해야하는 상황일 때,
+> 실행된 비동기 I/O에 대해 해당 I/O에 대한 명확한 완료 통지가 이루어지기 전까지는 `OVERLAPPEDEx` 객체는 소멸되면 안된다.
 
-1. `IOCPCore` 쪽에서 종료를 트리거하는 경우
-    - `ClientSession::TryToClose()` 함수를 호출하고 `OVERLAPPEDEx::owner` 포인터를 무효화합니다.
-2. `ThreadPool` 쪽에서 종료를 트리거하는 경우
-    - `ClientSession::TryToClose()` 함수를 호출하고 `OVERLAPPEDEx::owner` 포인터를 무효화합니다.
-    - `TryToClose()`에서 `shutdown()`을 호출하게 되는데,
-    그 `shutdown()`을 트리거로 소켓의 `WSARecv()` / `WSASend()`가 호출됩니다.
+`OVERLAPPEDEx` 객체는 `ClientSession`보단 `IOCPCore` 쪽에서 수명을 보장해줘야 한다고 생각합니다.
+`OVERLAPPEDEx` 객체는 `ClientSession`보단 비동기 I/O에 수명이 종속적인 구조체이기 때문입니다.
 
-어떤 경우에도 `OVERLAPPEDEx::owner`를 무효화해야하네요..
-이럴바엔 그냥 `TryToClose()` 함수에서 `OVERLAPPEDEx::owner`를 무효화하게 해버릴까 싶기도 합니다.
+그래서 `IOCPCore` 쪽에서 수명을 보장해주되,
+해당 객체의 소멸은 `ClientSession`이 트리거합니다.
+(직접 소멸시킨다는건 아닙니다.)
+
+기본적으로,
+`IOCPCore`에서는 `OVERLAPPEDEx` 객체들을 `shared_ptr`의 형태로 들고 있습니다.
+
+그리고 종료 함수(`ClientSession::TryToClose()`)가 호출되면,
+해당 클라이언트가 소유하고 있는 소켓에 대해 `shutdown()`이 호출되어서,
+`IOCPCore::IoThread`가 처리하고 있는 I/O도 종료됩니다.
+
+만약 그런 종료 상황이 발생하게 되면,
+어떤 분기를 통하든 해당 소켓의 모든 I/O가 종료되기 때문에,
+`OVERLAPPEDEx` 객체도 삭제해버려도 되게 됩니다.
+
+`IOCPCore::IoThread`의 해당 I/O 예외 처리 절차에서 해당 I/O를 담당하는 `OVERLAPPEDEx`를 종료시킨다면,
+`OVERLAPPEDEx` 객체의 수명이 비동기 I/O에 종속적이게 됩니다.
+
+그리고, 만약 `WSARecv()` / `WSASend()`가 호출되어있지 않은 상황이라면
+`ClientSession::TryToClose()`에서 `shutdown()`보다 먼저
+해당 소켓에 `WSARecv()` / `WSASend()`를 호출해서 강제로 오류를 받게함으로써
+해당 `OVERLAPPEDEx` 객체를 소멸시킬 수 있습니다.
+
+> 요약하면,
+> `OVERLAPPEDEx` 객체는 `IOCPCore`가 별도로 소유한다.
+> `ClientSession::TryToClose()`가 트리거되었을 때,
+> 해당 소켓에 대한 `shutdown()`을 호출하게 되어서
+> `IOCPCore::IoThread()`의 오류 처리 절차에서 해제된다.
+> 만약 `WSASend()` / `WSARecv()`가 호출되어있지 않아서 객체가 해제되지 않을 경우를 대비해서
+> `TryToClose()`에서 별도로 해당 함수들을 한번 더 호출해준다.
 
 #### `IoThread`가 `OVERLAPPEDEx` 객체들을 어떻게 획득할 수 있을까?
 
-일단 `recv_overlapped`
+`OVERLAPPEDEx` 객체는 처음 송/수신용 객체 하나씩 만들어지고 등록된 후,
+계속 재사용되는 객체입니다.
+
+그렇기 때문에 첫 등록만 잘 하면 됩니다.
+
+`recv_overlapped_ex`는 첫 `WSARecv()`(`ClientSession` 생성 직후) 시점에 하면 됩니다.
+`send_overlapped_ex`는 매번 `ClientSession::Send()`에서 같은 객체를 계속 등록합니다.
 
 ## `IOCPCore`의 멤버
 
 (멤버 변수)
 
 - CP객체 `ComPort`
+- 스레드들의 정보를 담을 컨테이너 `threads`
 
 (멤버 함수)
 

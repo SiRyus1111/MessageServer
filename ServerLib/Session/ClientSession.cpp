@@ -13,33 +13,22 @@ bool ClientSession::TryToClose() {
 
         CancelIoEx((HANDLE) sock, nullptr);
 
-        io_lifecycle_cv.wait(lock, [&] () { return io_pending_num == 0; });
+        io_lifecycle_cv.wait(lock, [&] () { return remain_io == 0; });
     }
 
     delete send_overlapped_ex;
     delete recv_overlapped_ex;
 
     closesocket(sock);
+
+    return true;
 }
 
-bool ClientSession::FinishIoIfClosing() {
-    bool is_pending_zero = false;
-    bool is_closing = false;
+// remain_io--는 다른 곳에서 함.
+bool ClientSession::FinishIoIfClosingLocked() {
 
-    {
-        std::lock_guard<std::mutex> lock(io_lifecycle_mutex);
-
-        if (closing.load() == true) {
-            is_closing = true;
-            if (--io_pending_num == 0) {
-                is_pending_zero = true;
-                
-            }
-        }
-    }
-
-    if (is_closing) {
-        if (is_pending_zero) {
+    if (closing.load() == true) {
+        if (--remain_io == 0) {
             io_lifecycle_cv.notify_all();
         }
         return true;
@@ -48,32 +37,48 @@ bool ClientSession::FinishIoIfClosing() {
     return false;
 }
 
-POST_IO_RESULT ClientSession::PostRecv(OVERLAPPEDEx*& ex) {
+bool ClientSession::PostRecv(OVERLAPPEDEx*& ex) {
     DWORD flag = 0;
-    POST_IO_RESULT res{};
-    if (FinishIoIfClosing() == true) {
-        res.io_finish_res = true;
-        return res;
+
+    {
+        std::lock_guard<std::mutex> lock(io_lifecycle_mutex);
+        if (FinishIoIfClosingLocked() == true) {
+            return false;
+        }
+
+        int res = WSARecv(sock, &ex->wsa_buf, 1, nullptr, &flag, &ex->overlapped, NULL);
+        if (res == SOCKET_ERROR) {
+            if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
+                --remain_io;
+                // TODO : 여기 notify_all() 해야하나?
+                return false;
+            }
+        }
     }
-    res.io_finish_res = false;
-
-    res.io_res = WSARecv(sock, &ex->wsa_buf, 1, nullptr, &flag, &ex->overlapped, NULL);
-
-    return res;
+    
+    return true;
 }
 
-POST_IO_RESULT ClientSession::PostSend(OVERLAPPEDEx*& ex) {
+bool ClientSession::PostSend(OVERLAPPEDEx*& ex) {
     DWORD flag = 0;
-    POST_IO_RESULT res{};
-    if (FinishIoIfClosing() == true) {
-        res.io_finish_res = true;
-        return res;
+
+    {
+        std::lock_guard<std::mutex> lock(io_lifecycle_mutex);
+        if (FinishIoIfClosingLocked() == true) {
+            return false;
+        }
+
+        int res = WSASend(sock, &ex->wsa_buf, 1, nullptr, flag, &ex->overlapped, NULL);
+        if (res == SOCKET_ERROR) {
+            if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
+                --remain_io;
+                // TODO : 여기 notify_all() 해야하나?
+                return false;
+            }
+        }
+        
     }
-    res.io_finish_res = false;
-
-    res.io_res = WSASend(sock, &ex->wsa_buf, 1, nullptr, flag, &ex->overlapped, NULL);
-
-    return res;
+    return true;
 }
 
 std::shared_ptr<Packet> ClientSession::GeneratePacket(std::vector<std::byte> byte_array) const {
