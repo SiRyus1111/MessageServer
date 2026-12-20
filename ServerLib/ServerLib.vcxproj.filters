@@ -21,9 +21,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Network\WinsockHeader.h">
-      <Filter>Network</Filter>
-    </ClInclude>
     <ClInclude Include="Contents\ThreadPool.h">
       <Filter>Contents</Filter>
     </ClInclude>
@@ -50,9 +47,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Network\WinsockHeader.cpp">
-      <Filter>Network</Filter>
-    </ClCompile>
     <ClCompile Include="Contents\ThreadPool.cpp">
       <Filter>Contents</Filter>
     </ClCompile>

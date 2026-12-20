@@ -23,7 +23,6 @@
     <ClInclude Include="Contents\ThreadPool.h" />
     <ClInclude Include="Network\IOCPCore.h" />
     <ClInclude Include="Network\SocketWrapper.h" />
-    <ClInclude Include="Network\WinsockHeader.h" />
     <ClInclude Include="Packet\Packet.h" />
     <ClInclude Include="Session\ClientSession.h" />
     <ClInclude Include="Utility\LineLogger.h" />
@@ -34,7 +33,6 @@
     <ClCompile Include="Contents\ThreadPool.cpp" />
     <ClCompile Include="Network\IOCPCore.cpp" />
     <ClCompile Include="Network\SocketWrapper.cpp" />
-    <ClCompile Include="Network\WinsockHeader.cpp" />
     <ClCompile Include="Packet\Packet.cpp" />
     <ClCompile Include="Session\ClientSession.cpp" />
   </ItemGroup>
