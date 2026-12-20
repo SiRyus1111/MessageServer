@@ -28,7 +28,8 @@
 1. 처음에는 `ClientSession`이 값으로 `OVERLAPPEDEx` 객체를 소유해서
 `ClientSession` 객체의 수명과 `OVERLAPPEDEx` 객체의 수명을 묶어버리고,
 2. 또 `ClientSession` 객체의 수명은 `OVERLAPPEDEx` 객체의 `owner` `shared_ptr`로 보장하며
-I/O마다 `OVERLAPPEDEx`의 `owner` `shared_ptr`을 `shared_from_this()`로 새로 할당하고, 
+I/O마다 `OVERLAPPEDEx`의 `owner` `shared_ptr`을 `shared_from_this()`로 새로 할당하고,
+(순환 참조)
 I/O가 끝날 때 마다 `OVERLAPPEDEx`의 `owner` `shared_ptr`를 `reset()`으로 해제하며
 3. `closing == true`일 때 더 이상의 비동기 I/O를 진행하지 않는
 
@@ -50,4 +51,19 @@ I/O가 끝날 때 마다 `OVERLAPPEDEx`의 `owner` `shared_ptr`를 `reset()`으�
 매번 비동기 I/O 함수를 호출할 때마다 `closing` 검사를 해주면 됩니다.
 
 `TryMarkClosing()`에서도 굳이 CV를 쓸 이유가 없어집니다.
-물론 `closing` / `CancelIoEx()` / `WSASend()` / `WSARecv()`에 대한 뮤텍스는 남아있어야 합니다.
+물론 `closing` / `WSASend()` / `WSARecv()`에 대한 뮤텍스는 남아있어야 합니다.
+
+`CancelIoEx()`는 락을 잡을 필요가 없습니다.
+
+`closing` 변경(스레드 풀)과 `closing` 확인(I/O스레드)과 `WSAIo()`(I/O스레드)가 같은 락에 묶여 실행되지 않으면
+
+- `closing` 확인 -> `closing` 변경 -> `CancelIoEx()` -> `WSARecv()`로 `WSARecv()`가 안 끝날 수 있음.
+
+하지만, 
+
+- `closing` 변경 -> `closing` 확인 -> `CancelIoEx()`
+-  이미 `WSARecv()` 돌아가고 있음 -> `closing` 변경 -> `WSARecv()` 완료 -> `closing` 확인
+- 이미 `WSARecv()` 돌아가고 있음 -> `closing` 변경 -> `CancelIoEx()` -> `WSARecv()` 취소 -> `closing` 확인
+
+이렇게 되어서 `CancelIoEx()`와 `closing` 변경 사이에 다른 스레드가 접근해도 괜찮기 때문에
+`CancelIoEx()`는 락을 잡을 필요가 없습니다.

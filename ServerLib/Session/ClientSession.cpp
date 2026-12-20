@@ -10,9 +10,8 @@ bool ClientSession::TryToClose() {
         if (!closing.compare_exchange_strong(expected, desired)) { // closing을 true로 바꿈
             return false;
         }
-
-        CancelIoEx((HANDLE) sock, nullptr);
     }
+    CancelIoEx((HANDLE) sock, nullptr);
 
     closesocket(sock);
 
