@@ -15,12 +15,13 @@ void IOCPCore::IoThread() {
 
 			}
 			else {
-				// TODO : 여기에서도 remain_io--를 해야하지 않을까?
+				
 			}
 		}
 
 		OVERLAPPEDEx* overlapped_ex = reinterpret_cast<OVERLAPPEDEx*>(overlapped);
-		sock = overlapped_ex->owner->GetSock();
+		std::shared_ptr<ClientSession> session = std::move(overlapped_ex->owner); // overlapped_ex->owner == nullptr
+		sock = session->GetSock();
 
 		// TODO : I/O가 완료되면 실행할 코드 작성
 		if (overlapped_ex->io_info == IO_INFO::HEADER_RECV) {
@@ -33,7 +34,7 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf += bytes;
 				overlapped_ex->overlapped = OVERLAPPED{};
 				
-				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
 					continue;
@@ -54,7 +55,7 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf = reinterpret_cast<char*>(overlapped_ex->buffer.data()) + sizeof(PacketHeader);
 				overlapped_ex->overlapped = OVERLAPPED{};
 			 
-				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
 					continue;
@@ -71,7 +72,7 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf += bytes;
 				overlapped_ex->overlapped = OVERLAPPED{};
 
-				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
 					continue;
@@ -88,7 +89,7 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf = reinterpret_cast<char*>(overlapped_ex->buffer.data());
 				overlapped_ex->overlapped = OVERLAPPED{};
 
-				bool recv_res = overlapped_ex->owner->PostRecv(overlapped_ex);
+				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
 					continue;
@@ -105,7 +106,7 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.buf += bytes;
 				overlapped_ex->overlapped = OVERLAPPED{};
 
-				bool send_res = overlapped_ex->owner->PostSend(overlapped_ex);
+				bool send_res = session->PostSend(*overlapped_ex);
 
 				if (send_res == false) {
 					continue;

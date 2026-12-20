@@ -22,6 +22,7 @@
     <ClInclude Include="Contents\ITask.h" />
     <ClInclude Include="Contents\ThreadPool.h" />
     <ClInclude Include="Network\IOCPCore.h" />
+    <ClInclude Include="Network\OVERLAPPEDEx.h" />
     <ClInclude Include="Network\SocketWrapper.h" />
     <ClInclude Include="Packet\Packet.h" />
     <ClInclude Include="Session\ClientSession.h" />
