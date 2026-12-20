@@ -205,13 +205,13 @@ int main()
             client_sock = accept(serv_sock, (sockaddr*)&client_addr, &addr_len);
             if (client_sock == INVALID_SOCKET) {
                 if (int error_code = WSAGetLastError(); error_code == WSAEWOULDBLOCK) {
+                    Sleep(1);
                     continue;
                 }
                 else {
                     std::cout << "accept() Failed. Errcode : " << error_code << '\n';
                     return 1;
                 }
-                Sleep(1);
             }
             else {
                 break;
@@ -233,7 +233,9 @@ int main()
         DWORD recv_bytes;
         int flags = 0;
 
-        WSARecv(client_sock, &data->wsa_buf, 1, &recv_bytes, (DWORD*) & flags, &data->overlapped, NULL);
+        if (WSARecv(client_sock, &data->wsa_buf, 1, &recv_bytes, (DWORD*)&flags, &data->overlapped, NULL) == SOCKET_ERROR) {
+            Close(data, key);
+        }
         
     }
 
