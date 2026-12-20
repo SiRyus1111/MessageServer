@@ -7,6 +7,6 @@ class ITask {
 protected:
 
 public:
-	virtual void Execute();
-	virtual ~ITask();
+	virtual void Execute() = 0;
+	virtual ~ITask() = 0;
 };
