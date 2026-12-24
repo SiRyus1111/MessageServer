@@ -40,7 +40,7 @@ EX. `IOCPCore`의 송수신 스레드에서
 `ClientSession::HandleException()` 함수에 넣어서 예외 처리를 함.
 
 즉, 직접적인 수신 / 간접적인 송신과 패킷 조립 자체는 `IOCPCore()`가 담당하지만,
-중간에 필요한 유틸리티들은 Completion Key인 `ClientSession`의 코드를 사용합니다.
+중간에 필요한 유틸리티들은 후에 설명할 `OVERLAPPEDEx::owner`에서 나온 `shared_ptr<ClientSession>`을 사용합니다.
 그리고 두 객체 사이의 통신은 후술할 `OVERLAPPEDEx` 객체가 담당합니다.
 
 여기서 중요한 가정이 필요한데,
@@ -100,7 +100,7 @@ struct OVERLAPPEDEx {
     IO_INFO io_info; // 해당 IO가 무슨 종류의 IO인지
     WSABUF wsa_buf; // 실제 WSASend() / WSARecv()에 넣을 버퍼
     std::vector<std::byte> buffer; // wsa_buf.buf
-    std::shared_ptr<ClientSession> owner; // Completion Key 수명 보호용
+    std::shared_ptr<ClientSession> owner; // 비동기 I/O 중 ClientSession의 원본 OVERLAPPEDEx 수명 보호용(순환 참조)
 };
 ```
 

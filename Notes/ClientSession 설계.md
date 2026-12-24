@@ -21,8 +21,8 @@
 - 해당 세션의 종료 상황을 나타내는 `std::atomic` 변수
 - 해당 세션의 닉네임을 나타내는 `std::string` 문자열
 - 여러 스레드가 동시에 해당 클라이언트 세션의 상태를 바꿀 수 없게 하는 `std::mutex`
-- 비동기 I/O 종료 통지를 위한 `pending` / `closing` / 비동기 I/O 함수를 원자적으로 실행할 수 있게 해주는 `io_lifecycle_mutex`
-- 비동기 I/O 종료 통지를 위한 `io_lifecycle_cv`
+- 종료 상태를 나타내기 위한 `closing`
+- 비동기 I/O 함수를 원자적으로 실행할 수 있게 해주는 `io_lifecycle_mutex`
 - 비동기 I/O 전용 `OVERLAPPEDEx` 객체 `send_overlapped_ex` / `recv_overlapped_ex`
 
 (락은 무조건 밖 -> 안으로 잠금.)
@@ -36,7 +36,6 @@
 - 패킷 핸들러(패킷을 `ITask`로 바꿔주는 함수)(`HandlePacket()`)
 - 매니저에 등록하는 함수(`RegisterToManager()`)
 - 비동기 I/O 종료 통지를 위한 설계에서 필요한
-  - `FinishIoIfClosing()`
   - `PostSend()`
   - `PostRecv()`
 

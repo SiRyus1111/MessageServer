@@ -6,20 +6,27 @@ void IOCPCore::IoThread() {
 	OVERLAPPED* overlapped{};
 	SOCKET sock;
 	DWORD flag = 0;
+	OVERLAPPEDEx* overlapped_ex;
+	ULONG_PTR unused_com_key{};
 	while (true) {
-		BOOL CP_pop_res = GetQueuedCompletionStatus(ComPort, &bytes, nullptr, &overlapped, INFINITE);
+		BOOL CP_pop_res = GetQueuedCompletionStatus(ComPort, &bytes, &unused_com_key, &overlapped, INFINITE);
 
 		// TODO : CP_pop_res에 따른 예외 처리
 		if (CP_pop_res == FALSE) {
 			if (overlapped == nullptr) {
-
+				// TODO : 예외처리
+				continue;
 			}
 			else {
-				
+				overlapped_ex = reinterpret_cast<OVERLAPPEDEx*>(overlapped);
+				// TODO : 예외 처리
+				overlapped_ex->owner.reset();
+				continue;
+				// 여기서 overlapped_ex->owner.reset();
 			}
 		}
 
-		OVERLAPPEDEx* overlapped_ex = reinterpret_cast<OVERLAPPEDEx*>(overlapped);
+		overlapped_ex = reinterpret_cast<OVERLAPPEDEx*>(overlapped);
 		std::shared_ptr<ClientSession> session = std::move(overlapped_ex->owner); // overlapped_ex->owner == nullptr
 		sock = session->GetSock();
 
@@ -28,6 +35,7 @@ void IOCPCore::IoThread() {
 			if (overlapped_ex->wsa_buf.len > bytes) {
 				if (bytes == 0) {
 					// TODO : 상대의 연결 종료에 대한 오류 처리
+					continue;
 				}
 				overlapped_ex->io_info = IO_INFO::HEADER_RECV;
 				overlapped_ex->wsa_buf.len -= bytes;
@@ -47,9 +55,11 @@ void IOCPCore::IoThread() {
 				overlapped_ex->wsa_buf.len = header->GetLength();
 				if (overlapped_ex->wsa_buf.len > MAX_PAYLOAD_LENGTH) {
 					// TODO : 페이로드 길이 초과에 대한 오류 처리
+					continue;
 				}
 				if (overlapped_ex->wsa_buf.len == 0) {
 					// TODO : 페이로드 길이가 0일 때에 대한 예외 상황 처리
+					continue;
 				}
 				overlapped_ex->buffer.resize(sizeof(PacketHeader) + header->GetLength());
 				overlapped_ex->wsa_buf.buf = reinterpret_cast<char*>(overlapped_ex->buffer.data()) + sizeof(PacketHeader);
@@ -66,6 +76,7 @@ void IOCPCore::IoThread() {
 			if (overlapped_ex->wsa_buf.len > bytes) {
 				if (bytes == 0) {
 					// TODO : 상대의 연결 종료에 대한 오류 처리
+					continue;
 				}
 				overlapped_ex->io_info = IO_INFO::PAYLOAD_RECV;
 				overlapped_ex->wsa_buf.len -= bytes;
@@ -79,8 +90,8 @@ void IOCPCore::IoThread() {
 				}
 			}
 			else {
-				std::shared_ptr<Packet> packet = overlapped_ex->owner->GeneratePacket(overlapped_ex->buffer);
-				std::shared_ptr<ITask> task = overlapped_ex->owner->HandlePacket(packet);
+				std::shared_ptr<Packet> packet = session->GeneratePacket(overlapped_ex->buffer);
+				std::shared_ptr<ITask> task = session->HandlePacket(packet);
 				// TODO : ThreadPool::PushTask()를 호출하기 위해 IOCPCore와 ThreadPool을 이어야 함..
 
 				overlapped_ex->io_info = IO_INFO::HEADER_RECV;
@@ -100,6 +111,7 @@ void IOCPCore::IoThread() {
 			if (overlapped_ex->wsa_buf.len > bytes) {
 				if (bytes == 0) {
 					// TODO : 상대의 연결 종료에 대한 오류 처리
+					continue;
 				}
 				overlapped_ex->io_info = IO_INFO::PACKET_SEND;
 				overlapped_ex->wsa_buf.len -= bytes;
