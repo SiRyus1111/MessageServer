@@ -45,6 +45,7 @@ void IOCPCore::IoThread() {
 				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
+					// TODO : 예외처리
 					continue;
 				}
 				
@@ -68,6 +69,7 @@ void IOCPCore::IoThread() {
 				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
+					// TODO : 예외 처리
 					continue;
 				}
 			}
@@ -86,6 +88,7 @@ void IOCPCore::IoThread() {
 				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
+					// TODO : 예외 처리
 					continue;
 				}
 			}
@@ -103,6 +106,7 @@ void IOCPCore::IoThread() {
 				bool recv_res = session->PostRecv(*overlapped_ex);
 
 				if (recv_res == false) {
+					// TODO : 예외 처리
 					continue;
 				}
 			}
@@ -121,11 +125,26 @@ void IOCPCore::IoThread() {
 				bool send_res = session->PostSend(*overlapped_ex);
 
 				if (send_res == false) {
+					// TODO : 예외 처리
 					continue;
 				}
 			}
 			else {
-				// 여기 무슨 코드 써야하지? 다 보낸 경우인데..
+				if (!session->TryGetNextSendPacket(overlapped_ex->buffer)) {
+					continue;
+				}
+
+				overlapped_ex->io_info = IO_INFO::PACKET_SEND;
+				overlapped_ex->wsa_buf.len = overlapped_ex->buffer.size();
+				overlapped_ex->wsa_buf.buf = reinterpret_cast<char*>(overlapped_ex->buffer.data());
+				overlapped_ex->overlapped = OVERLAPPED{};
+
+				bool send_res = session->PostSend(*overlapped_ex);
+				
+				if (send_res == false) {
+					// TODO : 예외 처리
+					continue;
+				}
 			}
 		}
 		else {

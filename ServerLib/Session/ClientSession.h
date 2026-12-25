@@ -5,6 +5,7 @@
 #include <mutex>
 #include <atomic>
 #include <condition_variable>
+#include <cstddef>
 
 #include "../Network/SocketWrapper.h"
 #include "../Contents/ITask.h"
@@ -12,7 +13,7 @@
 #include "../Network/OVERLAPPEDEx.h"
 
 
-class ClientSession : std::enable_shared_from_this<ClientSession> {
+class ClientSession : public std::enable_shared_from_this<ClientSession> {
 	SOCKET sock;
 
 	bool is_sending;
@@ -26,6 +27,8 @@ class ClientSession : std::enable_shared_from_this<ClientSession> {
 
 	std::mutex io_lifecycle_mutex;
 
+	// 락 잡는 순서 : send_mutex -> io_lifecycle_mutex
+
 public:
 	ClientSession(const SOCKET& _sock) 
 	: is_sending(false), sock(_sock), closing(false), recv_overlapped_ex{}, send_overlapped_ex{} {
@@ -35,12 +38,15 @@ public:
 	const SOCKET& GetSock() {
 		return sock;
 	}
+	
+	void SendPacket(std::shared_ptr<Packet> packet); // ThreadPool 전용
+	bool TryGetNextSendPacket(std::vector<std::byte>& buffer);
 
 	std::shared_ptr<Packet> GeneratePacket(std::vector<std::byte> byte_array) const;
 	std::shared_ptr<ITask> HandlePacket(std::shared_ptr<Packet> packet) const;
 
-	bool PostSend(OVERLAPPEDEx& ex);
-	bool PostRecv(OVERLAPPEDEx& ex);
+	bool PostSend(OVERLAPPEDEx& ex); // IoThread 전용
+	bool PostRecv(OVERLAPPEDEx& ex); // IoThread 전용
 
 	bool TryToClose();
 };
