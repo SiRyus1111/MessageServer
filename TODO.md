@@ -7,6 +7,5 @@
 
 ## 송수신부
 
-- `SendQueue` / `is_sending` 적용하기
 - `IoThread` 예외처리하기
 - `ClientSession`의 `GeneratePacket()` / `HandlePacket()` 함수 작성하기

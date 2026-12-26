@@ -62,8 +62,33 @@ I/O가 끝날 때 마다 `OVERLAPPEDEx`의 `owner` `shared_ptr`를 `reset()`으�
 하지만, 
 
 - `closing` 변경 -> `closing` 확인 -> `CancelIoEx()`
--  이미 `WSARecv()` 돌아가고 있음 -> `closing` 변경 -> `WSARecv()` 완료 -> `closing` 확인
+- 이미 `WSARecv()` 돌아가고 있음 -> `closing` 변경 -> `WSARecv()` 완료 -> `closing` 확인
 - 이미 `WSARecv()` 돌아가고 있음 -> `closing` 변경 -> `CancelIoEx()` -> `WSARecv()` 취소 -> `closing` 확인
 
 이렇게 되어서 `CancelIoEx()`와 `closing` 변경 사이에 다른 스레드가 접근해도 괜찮기 때문에
 `CancelIoEx()`는 락을 잡을 필요가 없습니다.
+
+### UAF 문제(실제로 문제 없었음)
+
+기존에는
+
+1. 종료(스레드 풀) 스레드의 TryToClose() 진입
+2. 종료 스레드의 io_lifecycle_mutex 획득
+3. 종료 스레그의 closing = true
+4. 종료 스레드의 뮤텍스 해제
+5. I/O 스레드의 모든 I/O 완료 및 owner 해제
+6. 종료 스레드의 Manager의 shared_ptr 해제
+7. ClientSession 소멸
+8. 종료 스레드의 `CancelIoEx((HANDLE)sock, nullptr)` / `closesocket(sock)` -> **UAF**
+
+이렇게 `CancelIoEx()` / `closesocket()`이
+해당 `ClientSession` 객체의 소멸 후 실행될 수 있는 문제가 발생할 수 있었습니다.
+
+그렇기 때문에,
+`TryToClose()` 함수에서도 자기 자신의 `shared_ptr`을 소유하고,
+함수 반환 시 해당 `shared_ptr`가 삭제되도록 합니다.
+
+> 앞의 내용은 해당 `ClientSession`에 접근하는 `CloseClientTask`(가칭)가
+> `shared_ptr`를 들고 접근하므로
+> **실제로는 UAF 문제가 없습니다.**
+> 그러므로 `TryToClose()` 함수는 자기 자신의 `shared_ptr`을 소유하지 않습니다.

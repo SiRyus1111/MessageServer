@@ -36,10 +36,10 @@ bool ClientSession::TryGetNextSendPacket(std::vector<std::byte>& buffer) {
     {
         std::lock_guard<std::mutex> lock(send_mutex);
         if (send_queue.empty()) {
+            is_sending = false;
             return false;
         }
         else {
-            is_sending = false;
             buffer = std::move(send_queue.front());
             send_queue.pop();
             return true;
