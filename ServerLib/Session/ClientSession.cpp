@@ -47,11 +47,34 @@ bool ClientSession::TryGetNextSendPacket(std::vector<std::byte>& buffer) {
     }
 }
 
-std::shared_ptr<Packet> ClientSession::GeneratePacket(std::vector<std::byte> byte_array) const {
+std::shared_ptr<Packet> ClientSession::GeneratePacket(std::vector<std::byte>& byte_array) const {
+    std::shared_ptr<Packet> packet = std::make_shared<Packet>();
 
+    Stream stream;
+    stream.SetBuffer(byte_array);
+
+    stream.Read(reinterpret_cast<char*>(&packet->header), sizeof(PacketHeader));
+
+    uint32_t payload_length = packet->header.GetLength();
+
+    packet->payload->resize(payload_length);
+    stream.Read(reinterpret_cast<char*>(packet->payload->data()), payload_length);
+
+    return packet;
 }
-std::shared_ptr<ITask> ClientSession::HandlePacket(std::shared_ptr<Packet> packet) const {
 
+// TODO : 이 함수 제대로 쓰기
+std::shared_ptr<ITask> ClientSession::HandlePacket(std::shared_ptr<Packet> packet) const {
+    PacketType type = packet->header.GetType();
+
+    switch (type) {
+        case PacketType::BROADCAST_MSG: {
+            break;
+        }
+        case PacketType::HEADER_ERROR: {
+            break;
+        }
+    }
 }
 
 bool ClientSession::PostRecv(OVERLAPPEDEx& ex) {

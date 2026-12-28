@@ -46,7 +46,7 @@ public:
 	void SendPacket(std::shared_ptr<Packet> packet); // ThreadPool 전용
 	bool TryGetNextSendPacket(std::vector<std::byte>& buffer);
 
-	std::shared_ptr<Packet> GeneratePacket(std::vector<std::byte> byte_array) const;
+	std::shared_ptr<Packet> GeneratePacket(std::vector<std::byte>& byte_array) const;
 	std::shared_ptr<ITask> HandlePacket(std::shared_ptr<Packet> packet) const;
 
 	bool PostSend(OVERLAPPEDEx& ex); // IoThread 전용
