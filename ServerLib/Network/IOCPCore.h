@@ -12,6 +12,7 @@
 #include "../Utility/Types.h"
 #include "../Packet/Packet.h"
 #include "../Network/OVERLAPPEDEx.h"
+#include "../Utility/LineLogger.h"
 
 class ClientSession;
 

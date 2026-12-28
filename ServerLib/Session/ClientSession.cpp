@@ -62,6 +62,7 @@ bool ClientSession::PostRecv(OVERLAPPEDEx& ex) {
 
         if (closing.load() == true) {
             ex.owner.reset();
+            LineLogger::GetInstance().WriteLog("[I/O Terminated] I/O Terminate because Session is closed. SessionID : ", id);
             return false;
         }
 
@@ -70,6 +71,7 @@ bool ClientSession::PostRecv(OVERLAPPEDEx& ex) {
         int res = WSARecv(sock, &ex.wsa_buf, 1, nullptr, &flag, &ex.overlapped, NULL);
         if (res == SOCKET_ERROR) {
             if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
+                LineLogger::GetInstance().WriteLog("[I/O Terminated] I/O Terminate because I/O is Failed. SessionID : ", id, ", ErrorCode : ", error_code);
                 ex.owner.reset();
                 return false;
             }
@@ -85,6 +87,7 @@ bool ClientSession::PostSend(OVERLAPPEDEx& ex) {
     {
         std::lock_guard<std::mutex> lock(io_lifecycle_mutex);
         if (closing.load() == true) {
+            LineLogger::GetInstance().WriteLog("[I/O Terminated] I/O Terminate because Session is closed. SessionID : ", id);
             ex.owner.reset();
             return false;
         }
@@ -94,6 +97,7 @@ bool ClientSession::PostSend(OVERLAPPEDEx& ex) {
         int res = WSASend(sock, &ex.wsa_buf, 1, nullptr, flag, &ex.overlapped, NULL);
         if (res == SOCKET_ERROR) {
             if (int error_code = WSAGetLastError(); error_code != WSA_IO_PENDING) {
+                LineLogger::GetInstance().WriteLog("[I/O Terminated] I/O Terminate because I/O is Failed. SessionID : ", id, ", ErrorCode : ", error_code);
                 ex.owner.reset();
                 return false;
             }
@@ -113,9 +117,13 @@ bool ClientSession::TryToClose() {
             return false;
         }
     }
+    LineLogger::GetInstance().WriteLog("[Session Closing] Session is Closing..");
+
     CancelIoEx((HANDLE) sock, nullptr);
 
     closesocket(sock);
+
+    LineLogger::GetInstance().WriteLog("[Session Closed] Session Successfully Closed.");
 
     return true;
 }

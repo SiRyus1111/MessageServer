@@ -11,6 +11,8 @@
 #include "../Contents/ITask.h"
 #include "../Packet/Packet.h"
 #include "../Network/OVERLAPPEDEx.h"
+#include "../Utility/LineLogger.h"
+#include "../Utility/Stream.h"
 
 
 class ClientSession : public std::enable_shared_from_this<ClientSession> {
@@ -25,13 +27,15 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
 
 	std::atomic<bool> closing;
 
+	SessionID id;
+
 	std::mutex io_lifecycle_mutex;
 
 	// 락 잡는 순서 : send_mutex -> io_lifecycle_mutex
 
 public:
-	ClientSession(const SOCKET& _sock) 
-	: is_sending(false), sock(_sock), closing(false), recv_overlapped_ex{}, send_overlapped_ex{} {
+	ClientSession(const SOCKET& _sock, SessionID _id) 
+	: id(_id), is_sending(false), sock(_sock), closing(false), recv_overlapped_ex{}, send_overlapped_ex{} {
 
 	}
 

@@ -32,12 +32,32 @@
 
 ### `FALSE` 반환 시
 
+`GQCS()` 함수가 `FALSE`를 반환하는 경우는 결국
+
+1. `overlapped == nullptr`인 경우
+    - IOCP 자체의 문제.
+2. `overlapped != nullptr`인 경우
+    - I/O 자체가 실패한 경우
+
+이렇게 나뉩니다.
+
 #### `overlapped == nullptr`인 경우
+
+> 여기서는 IOCP 자체의 문제임.
+
+딱히 할게 없다..
+
+그냥 로그만 출력해주고
+스레드 풀에 `CloseClientTask`(가칭)를 만들어서 `PushTask()` 하고 `continue`..
 
 #### `overlapped != nullptr`인 경우
 
+> 여기서는 I/O 자체가 실패한 경우가 나옴.
+
 일단 여기서는 `overlapped`가 `nullptr`가 아니기 때문에 `OVERLAPPEDEx` 객체를 만들 수 있습니다.
 그래서 `OVERLAPPEDEx::owner::reset()`을 호출할 수 있기 때문에 `shared_ptr`를 무효화해서 순환 참조를 끊기 위해서 `reset()`을 호출해줍니다.
+
+그리고 I/O 자체가 실패한 상황이므로 `WSAGetLastError()`를 호출해서 에러 코드를 뽑아 출력해줍니다.
 
 그리고 종료해야하는 상황이기에 스레드 풀에 `CloseClientTask`(가칭)를 만들어서 `PushTask()` 하고 `continue`합니다.
 

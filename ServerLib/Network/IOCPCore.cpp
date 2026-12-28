@@ -12,23 +12,23 @@ void IOCPCore::IoThread() {
 		BOOL CP_pop_res = GetQueuedCompletionStatus(ComPort, &bytes, &unused_com_key, &overlapped, INFINITE);
 
 		// TODO : CP_pop_res에 따른 예외 처리
-		if (CP_pop_res == FALSE) {
-			if (overlapped == nullptr) {
-				// TODO : 예외처리
-				continue;
-			}
-			else {
-				overlapped_ex = reinterpret_cast<OVERLAPPEDEx*>(overlapped);
-				// TODO : 예외 처리
-				overlapped_ex->owner.reset();
-				continue;
-				// 여기서 overlapped_ex->owner.reset();
-			}
+		if (CP_pop_res == FALSE && overlapped == nullptr) {
+			LineLogger::GetInstance().WriteLog("[GQCS() Error] GQCS() Failed. ThreadID : ", std::this_thread::get_id());
+			// TODO : ThreadPool에 CloseClientTask PushTask() 하기
+			continue;
 		}
 
 		overlapped_ex = reinterpret_cast<OVERLAPPEDEx*>(overlapped);
 		std::shared_ptr<ClientSession> session = std::move(overlapped_ex->owner); // overlapped_ex->owner == nullptr
 		sock = session->GetSock();
+
+		if (CP_pop_res == FALSE && overlapped != nullptr) {
+			int err_code = WSAGetLastError();
+			LineLogger::GetInstance().WriteLog("[GQCS() Error] I/O Failed. ThreadID : ", std::this_thread::get_id() ,", ErrorCode : ", err_code);
+			overlapped_ex->owner.reset();
+			// TODO : ThreadPool에 CloseClientTask PushTask() 하기
+			continue;
+		}
 
 		// TODO : I/O가 완료되면 실행할 코드 작성
 		if (overlapped_ex->io_info == IO_INFO::HEADER_RECV) {
@@ -54,7 +54,7 @@ void IOCPCore::IoThread() {
 				PacketHeader* header = reinterpret_cast<PacketHeader*>(overlapped_ex->buffer.data());
 				overlapped_ex->io_info = IO_INFO::PAYLOAD_RECV;
 				overlapped_ex->wsa_buf.len = header->GetLength();
-				if (overlapped_ex->wsa_buf.len > MAX_PAYLOAD_LENGTH) {
+				if (header->GetLength() > MAX_PAYLOAD_LENGTH) {
 					// TODO : 페이로드 길이 초과에 대한 오류 처리
 					continue;
 				}
