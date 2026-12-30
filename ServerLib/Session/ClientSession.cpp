@@ -1,5 +1,7 @@
 ﻿#include "ClientSession.h"
+
 #include "../Network/IOCPCore.h"
+#include "../Manager/Manager.h"
 
 bool ClientSession::SendPacket(std::shared_ptr<Packet> packet) {
     std::vector<std::byte> byte_array;
@@ -144,9 +146,19 @@ bool ClientSession::TryToClose() {
 
     CancelIoEx((HANDLE) sock, nullptr);
 
+    if (auto manager_sp = manager_wp.lock()) {
+        manager_sp->RemoveClient(id);
+    }
+
     closesocket(sock);
 
     LineLogger::GetInstance().WriteLog("[Session Closed] Session Successfully Closed.");
 
     return true;
+}
+
+void ClientSession::RegisterToManager(std::shared_ptr<Manager> manager_sp) {
+    manager_wp = manager_sp;
+
+    manager_sp->RegisterClient(shared_from_this(), id);
 }

@@ -57,6 +57,9 @@
     <ClInclude Include="Server\Server.h">
       <Filter>Server</Filter>
     </ClInclude>
+    <ClInclude Include="Manager\Manager.h">
+      <Filter>Manager</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Contents\ThreadPool.cpp">
@@ -79,6 +82,9 @@
     </ClCompile>
     <ClCompile Include="Server\Server.cpp">
       <Filter>Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Manager\Manager.cpp">
+      <Filter>Manager</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -14,9 +14,12 @@
 #include "../Utility/LineLogger.h"
 #include "../Utility/Stream.h"
 
+class Manager;
 
 class ClientSession : public std::enable_shared_from_this<ClientSession> {
 	SOCKET sock;
+
+	std::weak_ptr<Manager> manager_wp;
 
 	bool is_sending;
 	std::queue<std::vector<std::byte>> send_queue;
@@ -46,12 +49,19 @@ public:
 	bool SendPacket(std::shared_ptr<Packet> packet); // ThreadPool 전용
 	bool TryGetNextSendPacket(std::vector<std::byte>& buffer);
 
+	// 첫 PostRecv()에 필요함
+	OVERLAPPEDEx& GetOriginalRecvOverlappedEx() {
+		return recv_overlapped_ex;
+	}
+
 	std::shared_ptr<Packet> GeneratePacket(std::vector<std::byte>& byte_array) const;
 	std::shared_ptr<ITask> HandlePacket(std::shared_ptr<Packet> packet) const;
 	bool PostSend(OVERLAPPEDEx& ex); // IoThread 전용
 	bool PostRecv(OVERLAPPEDEx& ex); // IoThread 전용
 
 	bool TryToClose();
+
+	void RegisterToManager(std::shared_ptr<Manager> manager_sp);
 
 	// Getter 함수들
 	SessionID GetID() const {

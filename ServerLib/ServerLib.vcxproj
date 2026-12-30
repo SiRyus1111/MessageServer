@@ -21,6 +21,7 @@
   <ItemGroup>
     <ClInclude Include="Contents\ITask.h" />
     <ClInclude Include="Contents\ThreadPool.h" />
+    <ClInclude Include="Manager\Manager.h" />
     <ClInclude Include="Network\IOCPCore.h" />
     <ClInclude Include="Network\OVERLAPPEDEx.h" />
     <ClInclude Include="Network\SocketWrapper.h" />
@@ -34,6 +35,7 @@
   <ItemGroup>
     <ClCompile Include="Contents\ITask.cpp" />
     <ClCompile Include="Contents\ThreadPool.cpp" />
+    <ClCompile Include="Manager\Manager.cpp" />
     <ClCompile Include="Network\IOCPCore.cpp" />
     <ClCompile Include="Network\SocketWrapper.cpp" />
     <ClCompile Include="Packet\Packet.cpp" />
