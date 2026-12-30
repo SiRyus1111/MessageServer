@@ -25,8 +25,10 @@
     <ClInclude Include="Network\OVERLAPPEDEx.h" />
     <ClInclude Include="Network\SocketWrapper.h" />
     <ClInclude Include="Packet\Packet.h" />
+    <ClInclude Include="Server\Server.h" />
     <ClInclude Include="Session\ClientSession.h" />
     <ClInclude Include="Utility\LineLogger.h" />
+    <ClInclude Include="Utility\Stream.h" />
     <ClInclude Include="Utility\Types.h" />
   </ItemGroup>
   <ItemGroup>
@@ -35,6 +37,7 @@
     <ClCompile Include="Network\IOCPCore.cpp" />
     <ClCompile Include="Network\SocketWrapper.cpp" />
     <ClCompile Include="Packet\Packet.cpp" />
+    <ClCompile Include="Server\Server.cpp" />
     <ClCompile Include="Session\ClientSession.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">

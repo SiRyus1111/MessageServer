@@ -16,6 +16,8 @@ const int32_t MAX_PAYLOAD_LENGTH = 1024;
 
 const size_t POOL_THREAD_NUM = 8;
 
+const size_t IO_THREAD_NUM = 8;
+
 struct Packet;
 
 struct NetState {

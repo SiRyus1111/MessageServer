@@ -19,6 +19,9 @@
     <Filter Include="Contents">
       <UniqueIdentifier>{a178af8d-4828-4361-aa62-1a0fd22aff05}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Server">
+      <UniqueIdentifier>{13197da2-9840-4a9b-82b1-633cbc27185c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Contents\ThreadPool.h">
@@ -48,6 +51,12 @@
     <ClInclude Include="Network\OVERLAPPEDEx.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="Utility\Stream.h">
+      <Filter>Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Server\Server.h">
+      <Filter>Server</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Contents\ThreadPool.cpp">
@@ -67,6 +76,9 @@
     </ClCompile>
     <ClCompile Include="Packet\Packet.cpp">
       <Filter>Packet</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\Server.cpp">
+      <Filter>Server</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
