@@ -12,7 +12,7 @@ void Server::ServerRun() {
 		return;
 	}
 
-	SOCKET server_sock = WSASocket(AF_INET, SOCK_STREAM, IPPROTO_TCP, NULL, 0, WSA_FLAG_OVERLAPPED);
+	SOCKET server_sock = WSASocketW(AF_INET, SOCK_STREAM, IPPROTO_TCP, NULL, 0, WSA_FLAG_OVERLAPPED);
 	if (server_sock == INVALID_SOCKET) {
 		int err = WSAGetLastError();
 		LineLogger::GetInstance().WriteLog("[Server Initialize Error] WSASocket() Failed. ErrorCode : ", err);
@@ -81,7 +81,15 @@ void Server::ServerRun() {
 		current_session_id++;
 
 		// 매니저에 등록
-		// PostRecv() 실행?
 		
+		// PostRecv() 실행?
+		OVERLAPPEDEx& ex = client_session->GetOriginalRecvOverlappedEx();
+		ex.io_info = IO_INFO::HEADER_RECV;
+		ex.buffer.resize(sizeof(PacketHeader));
+		ex.overlapped = OVERLAPPED{};
+		ex.wsa_buf.len = sizeof(PacketHeader);
+		ex.wsa_buf.buf = reinterpret_cast<char*>(ex.buffer.data());
+
+		client_session->PostRecv(ex);
 	}
 }

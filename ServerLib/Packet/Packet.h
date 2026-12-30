@@ -38,11 +38,11 @@ private:
 	// nbo는 network byte order라는 뜻
 	int32_t type_nbo; // 패킷 타입의 의미가 아닌 전송할 바이트열로 보기 위해 PacketType을 쓰지 않고 int32_t를 사용함. 패킷 타입으로 읽을 때 형변환 필수.
 	uint32_t length_nbo;
-	char* nickname[HEADER_NICKNAME_SIZE];
+	char nickname[HEADER_NICKNAME_SIZE];
 
 public:
     // TODO : 추후 닉네임 입력받는거 추가
-	PacketHeader(PacketType type = PacketType::BROADCAST_MSG, uint32_t length) : type_nbo(0), length_nbo(0) {
+	PacketHeader(PacketType type = PacketType::BROADCAST_MSG, uint32_t length = 0) : type_nbo(0), length_nbo(0), nickname("") {
 		memset(nickname, '\0', HEADER_NICKNAME_SIZE);
 		type_nbo = htonl(static_cast<int32_t>(type));
 		length_nbo = htonl(length);

@@ -9,6 +9,7 @@
 #include "../Packet/Packet.h"
 #include "../Utility/LineLogger.h"
 #include "../Network/IOCPCore.h"
+#include "../Session/ClientSession.h"
 
 class Server {
 private:
