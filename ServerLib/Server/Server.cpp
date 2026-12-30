@@ -11,6 +11,7 @@ void Server::ServerRun() {
 		LineLogger::GetInstance().WriteLog("[Server Initialize Error] WSAStartup() Failed.");
 		return;
 	}
+	LineLogger::GetInstance().WriteLog("[Server Initialize] WSAStartup() Success.");
 
 	SOCKET server_sock = WSASocketW(AF_INET, SOCK_STREAM, IPPROTO_TCP, NULL, 0, WSA_FLAG_OVERLAPPED);
 	if (server_sock == INVALID_SOCKET) {
@@ -19,6 +20,7 @@ void Server::ServerRun() {
 		WSACleanup();
 		return;
 	}
+	LineLogger::GetInstance().WriteLog("[Server Initialize] WSASocket() Success.");
 
 	u_long nonblocking = 1;
 	if (ioctlsocket(server_sock, FIONBIO, &nonblocking) == SOCKET_ERROR) {
@@ -27,9 +29,11 @@ void Server::ServerRun() {
 		CloseServer(server_sock);
 		return;
 	}
+	LineLogger::GetInstance().WriteLog("[Server Initialize] ioctlsocket() Success.");
 
 	// TODO : 여기서 스레드 풀도 생성
 	IOCPCore IOCP_core(IO_THREAD_NUM);
+	std::shared_ptr<Manager> client_manager;
 
 	sockaddr_in server_addr{};
 	server_addr.sin_family = AF_INET;
@@ -42,6 +46,7 @@ void Server::ServerRun() {
 		CloseServer(server_sock);
 		return;
 	}
+	LineLogger::GetInstance().WriteLog("[Server Initialize] bind() Success.");
 
 	if (listen(server_sock, SOMAXCONN) == SOCKET_ERROR) {
 		int err = WSAGetLastError();
@@ -49,6 +54,8 @@ void Server::ServerRun() {
 		CloseServer(server_sock);
 		return;
 	}
+	LineLogger::GetInstance().WriteLog("[Server Initialize] listen() Success.");
+	LineLogger::GetInstance().WriteLog("[Server Initialize Complete] yes!");
 
 	SessionID current_session_id = INITIAL_SESSION_ID;
 
@@ -59,6 +66,7 @@ void Server::ServerRun() {
 		while (true) {
 			client_sock = accept(server_sock, reinterpret_cast<sockaddr*>(&client_addr), &addr_len);
 			if (client_sock != INVALID_SOCKET) {
+
 				break;
 			}
 			else {
@@ -79,9 +87,11 @@ void Server::ServerRun() {
 
 		std::shared_ptr<ClientSession> client_session = std::make_shared<ClientSession>(client_sock, current_session_id);
 		current_session_id++;
+		LineLogger::GetInstance().WriteLog("[Connected] Client Connected. SessionID : ", client_session->GetID());
 
 		// 매니저에 등록
-		
+		client_session->RegisterToManager(client_manager);
+
 		// PostRecv() 실행?
 		OVERLAPPEDEx& ex = client_session->GetOriginalRecvOverlappedEx();
 		ex.io_info = IO_INFO::HEADER_RECV;

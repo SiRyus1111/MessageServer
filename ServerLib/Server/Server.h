@@ -10,6 +10,7 @@
 #include "../Utility/LineLogger.h"
 #include "../Network/IOCPCore.h"
 #include "../Session/ClientSession.h"
+#include "../Manager/Manager.h"
 
 class Server {
 private:
