@@ -1,7 +1,7 @@
 ﻿#include "ClientSession.h"
 #include "../Network/IOCPCore.h"
 
-void ClientSession::SendPacket(std::shared_ptr<Packet> packet) {
+bool ClientSession::SendPacket(std::shared_ptr<Packet> packet) {
     std::vector<std::byte> byte_array;
     byte_array.resize(sizeof(PacketHeader) + packet->header.GetLength());
 
@@ -26,11 +26,11 @@ void ClientSession::SendPacket(std::shared_ptr<Packet> packet) {
         bool res = PostSend(*ex);
 
         if (res == false) {
-            // TODO : PostSend() == false일 때 예외 처리
+            return false;
         }
     }
 
-    return;
+    return true;
 }
 bool ClientSession::TryGetNextSendPacket(std::vector<std::byte>& buffer) {
     {

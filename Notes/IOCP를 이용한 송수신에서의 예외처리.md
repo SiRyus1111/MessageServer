@@ -5,6 +5,8 @@
 
 > 중요한 것 : 모든 예외 상황에는 최대한 자세히 로그를 적습니다.
 
+> 중요한 것 : 송수신부만 테스트하기 위해 임시로 `ThreadPool` 대신 `IOCPCore` 쪽에서 `ClientSession::TryToClose()` / `ClientSession::SendPacket()`를 호출합니다. 그래도 되겠지..?
+
 - `GQCS()`
   - `FALSE` 반환 시
     - `overlapped == nullptr`인 경우
