@@ -7,6 +7,8 @@
 
 const char* SERVER_IP = "127.0.0.1"; // 루프백 주소
 
+int success_count = 0;
+
 int main() {
 	WSADATA wsa;
 	if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -51,10 +53,9 @@ int main() {
 	// 6. 헤더를 읽은 정보를 바탕으로 페이로드를 수신한다.
 	// 7. 메시지를 출력한다.
 
-	while (true) {
-		std::cout << "입력 플리즈 :";
-		std::string input;
-		std::getline(std::cin, input);
+	for (int i = 0; i < 10000; i++) {
+		std::string input = "TEST MESSAGE ";
+		input += std::to_string(i);
 		PacketHeader header(PacketType::BROADCAST_MSG, input.size());
 
 		int header_sent_bytes = 0;
@@ -147,7 +148,16 @@ int main() {
 		std::cout << "payload recv() success. bytes : " << payload_recvd_bytes << '\n';
 
 		std::cout << "[Echo] " << buffer << '\n';
+
+		if (buffer != input) {
+			std::cout << "[Fail] \n";
+			break;
+		}
+		else {
+			success_count++;
+		}
 	}
+	std::cout << "성공: " << success_count << " / 10000\n";
 
 	closesocket(sock);
 	WSACleanup();
