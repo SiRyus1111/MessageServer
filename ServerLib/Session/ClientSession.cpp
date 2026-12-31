@@ -71,10 +71,10 @@ void ClientSession::HandlePacket(std::shared_ptr<Packet> packet) {
 
     switch (type) {
         case PacketType::BROADCAST_MSG: {
-            std::string string;
-            string.resize(packet->header.GetLength());
-            memcpy(string.data(), packet->payload->data(), packet->header.GetLength());
-            LineLogger::GetInstance().WriteLog("[Client Message] ", string);
+            // std::string string;
+            // string.resize(packet->header.GetLength());
+            // memcpy(string.data(), packet->payload->data(), packet->header.GetLength());
+            // LineLogger::GetInstance().WriteLog("[Client Message] ", string);
             SendPacket(packet);
             break;
         }

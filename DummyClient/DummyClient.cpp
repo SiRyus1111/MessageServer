@@ -53,7 +53,7 @@ int main() {
 	// 6. 헤더를 읽은 정보를 바탕으로 페이로드를 수신한다.
 	// 7. 메시지를 출력한다.
 
-	for (int i = 0; i < 10000; i++) {
+	for (int i = 0; i < 100000; i++) {
 		std::string input = "TEST MESSAGE ";
 		input += std::to_string(i);
 		PacketHeader header(PacketType::BROADCAST_MSG, input.size());
@@ -73,7 +73,6 @@ int main() {
 			header_sent_bytes += send_res;
 			header_send_bytes -= send_res;
 		}
-		std::cout << "header send() success. bytes : " << header_sent_bytes << '\n';
 
 		int payload_sent_bytes = 0;
 		int payload_send_bytes = header.GetLength();
@@ -91,7 +90,6 @@ int main() {
 			payload_send_bytes -= send_res;
 		}
 
-		std::cout << "payload send() success. bytes : " << payload_sent_bytes << '\n';
 
 		PacketHeader recv_header{};
 		
@@ -117,7 +115,6 @@ int main() {
 			header_recv_bytes -= recv_res;
 		}
 
-		std::cout << "header recv() success. bytes : " << header_recvd_bytes << '\n';
 
 		int payload_recvd_bytes = 0;
 		int payload_recv_bytes = recv_header.GetLength();
@@ -144,20 +141,18 @@ int main() {
 			payload_recvd_bytes += recv_res;
 			payload_recv_bytes -= recv_res;
 		}
-
-		std::cout << "payload recv() success. bytes : " << payload_recvd_bytes << '\n';
-
-		std::cout << "[Echo] " << buffer << '\n';
-
+		if (i % 10000 == 0) {
+			std::cout << "[Echo] " << buffer << '\n';
+		}
 		if (buffer != input) {
-			std::cout << "[Fail] \n";
+			std::cout << "[Fail]" << i <<"\n";
 			break;
 		}
 		else {
 			success_count++;
 		}
 	}
-	std::cout << "성공: " << success_count << " / 10000\n";
+	std::cout << "성공: " << success_count << " / 100000\n";
 
 	closesocket(sock);
 	WSACleanup();
