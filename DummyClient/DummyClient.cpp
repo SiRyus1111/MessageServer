@@ -1,28 +1,157 @@
-﻿// DummyClient.cpp : 이 파일에는 'main' 함수가 포함됩니다. 거기서 프로그램 실행이 시작되고 종료됩니다.
-//
+﻿#include <iostream>
+#include <Winsock2.h>
+#include <WS2tcpip.h>
+#include <string>
 
-#include <iostream>
-#include "Network/WinsockHeader.h"
+#include "Packet/Packet.h"
 
-int main()
-{
-    WSADATA wsa;
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-        std::cout << "winsock 초기화 실패, 에러 코드 : " << WSAGetLastError() << '\n';
-        return 1;
-    }
+const char* SERVER_IP = "127.0.0.1"; // 루프백 주소
 
-    WSACleanup();
-    return 0;
+int main() {
+	WSADATA wsa;
+	if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+		std::cout << "WSAStartup() Failed. errCode : " << WSAGetLastError() << '\n';
+		return 1;
+	}
+	std::cout << "WSAStartup() Success.\n";
+
+	SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+	if (sock == INVALID_SOCKET) {
+		std::cout << "socket() Failed. errCode : " << WSAGetLastError() << '\n';
+		WSACleanup();
+		return 1;
+	}
+	std::cout << "socket() Success.\n";
+
+	sockaddr_in addr{};
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(SERVER_PORT);
+	uint32_t server_addr;
+	if (inet_pton(AF_INET, SERVER_IP, &server_addr) != 1) {
+		std::cout << "inet_pton() Failed. errCode : " << WSAGetLastError() << '\n';
+		closesocket(sock);
+		WSACleanup();
+		return 1;
+	}
+	addr.sin_addr.s_addr = server_addr;
+
+	if (connect(sock, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
+		std::cout << "connect() Failed. errCode : " << WSAGetLastError() << '\n';
+		closesocket(sock);
+		WSACleanup();
+		return 1;
+	}
+	std::cout << "connect() Success.\n";
+
+	// 1. 입력을 받는다.
+	// 2. 헤더를 만들고 입력받은 것들을 페이로드로 복사한다.
+	// 3. 헤더를 송신한다.
+	// 4. 페이로드를 송신한다.
+	// 5. 헤더를 수신한다.
+	// 6. 헤더를 읽은 정보를 바탕으로 페이로드를 수신한다.
+	// 7. 메시지를 출력한다.
+
+	while (true) {
+		std::cout << "입력 플리즈 :";
+		std::string input;
+		std::getline(std::cin, input);
+		PacketHeader header(PacketType::BROADCAST_MSG, input.size());
+
+		int header_sent_bytes = 0;
+		int header_send_bytes = sizeof(PacketHeader);
+		
+		while (header_send_bytes != 0) {
+			int send_res = send(sock, (char*)&header + header_sent_bytes, header_send_bytes , 0);
+			if (send_res == SOCKET_ERROR) {
+				std::cout << "send() failed. errCode : " << WSAGetLastError() << '\n';
+				closesocket(sock);
+				WSACleanup();
+				return 1;
+			}
+			
+			header_sent_bytes += send_res;
+			header_send_bytes -= send_res;
+		}
+		std::cout << "header send() success. bytes : " << header_sent_bytes << '\n';
+
+		int payload_sent_bytes = 0;
+		int payload_send_bytes = header.GetLength();
+
+		while (payload_send_bytes != 0) {
+			int send_res = send(sock, (char*)input.data() + payload_sent_bytes, payload_send_bytes, 0);
+			if (send_res == SOCKET_ERROR) {
+				std::cout << "send() failed. errCode : " << WSAGetLastError() << '\n';
+				closesocket(sock);
+				WSACleanup();
+				return 1;
+			}
+
+			payload_sent_bytes += send_res;
+			payload_send_bytes -= send_res;
+		}
+
+		std::cout << "payload send() success. bytes : " << payload_sent_bytes << '\n';
+
+		PacketHeader recv_header{};
+		
+		int header_recvd_bytes = 0;
+		int header_recv_bytes = sizeof(PacketHeader);
+
+		while (header_recv_bytes != 0) {
+			int recv_res = recv(sock, (char*)&recv_header + header_recvd_bytes, header_recv_bytes, 0);
+			if (recv_res == SOCKET_ERROR) {
+				std::cout << "recv() Failed. errCode : " << WSAGetLastError() << '\n';
+				closesocket(sock);
+				WSACleanup();
+				return 1;
+			}
+			else if (recv_res == 0) {
+				std::cout << "server Disconnect.\n";
+				closesocket(sock);
+				WSACleanup();
+				return 1;
+			}
+
+			header_recvd_bytes += recv_res;
+			header_recv_bytes -= recv_res;
+		}
+
+		std::cout << "header recv() success. bytes : " << header_recvd_bytes << '\n';
+
+		int payload_recvd_bytes = 0;
+		int payload_recv_bytes = recv_header.GetLength();
+
+		std::string buffer;
+		buffer.resize(payload_recv_bytes);
+
+		while (payload_recv_bytes != 0) {
+			int recv_res = recv(sock, (char*)buffer.data() + payload_recvd_bytes, payload_recv_bytes, 0);
+			if (recv_res == SOCKET_ERROR) {
+				std::cout << "recv() Failed. errCode : " << WSAGetLastError() << '\n';
+				closesocket(sock);
+				WSACleanup();
+				return 1;
+			}
+			else if (recv_res == 0) {
+				std::cout << "server Disconnect.\n";
+				
+				closesocket(sock);
+				WSACleanup();
+				return 1;
+			}
+
+			payload_recvd_bytes += recv_res;
+			payload_recv_bytes -= recv_res;
+		}
+
+		std::cout << "payload recv() success. bytes : " << payload_recvd_bytes << '\n';
+
+		std::cout << "[Echo] " << buffer << '\n';
+	}
+
+	closesocket(sock);
+	WSACleanup();
+
+	return 0;
+	
 }
-
-// 프로그램 실행: <Ctrl+F5> 또는 [디버그] > [디버깅하지 않고 시작] 메뉴
-// 프로그램 디버그: <F5> 키 또는 [디버그] > [디버깅 시작] 메뉴
-
-// 시작을 위한 팁: 
-//   1. [솔루션 탐색기] 창을 사용하여 파일을 추가/관리합니다.
-//   2. [팀 탐색기] 창을 사용하여 소스 제어에 연결합니다.
-//   3. [출력] 창을 사용하여 빌드 출력 및 기타 메시지를 확인합니다.
-//   4. [오류 목록] 창을 사용하여 오류를 봅니다.
-//   5. [프로젝트] > [새 항목 추가]로 이동하여 새 코드 파일을 만들거나, [프로젝트] > [기존 항목 추가]로 이동하여 기존 코드 파일을 프로젝트에 추가합니다.
-//   6. 나중에 이 프로젝트를 다시 열려면 [파일] > [열기] > [프로젝트]로 이동하고 .sln 파일을 선택합니다.
