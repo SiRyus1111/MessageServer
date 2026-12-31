@@ -75,4 +75,8 @@ struct Packet
 {
 	PacketHeader header;
 	std::shared_ptr<std::vector<std::byte>> payload; // resize및 초기화 편의성을 위해 std::vector<std::byte> 사용 / 헤더만 복사하고 페이로드는 유지할 경우를 대비해서 shared_ptr 사용.
+
+	Packet() {
+		payload = std::make_shared<std::vector<std::byte>>();
+	}
 };

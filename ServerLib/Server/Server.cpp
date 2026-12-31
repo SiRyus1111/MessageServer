@@ -33,7 +33,7 @@ void Server::ServerRun() {
 
 	// TODO : 여기서 스레드 풀도 생성
 	IOCPCore IOCP_core(IO_THREAD_NUM);
-	std::shared_ptr<Manager> client_manager;
+	std::shared_ptr<Manager> client_manager = std::make_shared<Manager>();
 
 	sockaddr_in server_addr{};
 	server_addr.sin_family = AF_INET;
