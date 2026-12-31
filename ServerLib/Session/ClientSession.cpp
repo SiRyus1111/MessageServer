@@ -66,17 +66,23 @@ std::shared_ptr<Packet> ClientSession::GeneratePacket(std::vector<std::byte>& by
 }
 
 // TODO : 이 함수 제대로 쓰기
-std::shared_ptr<ITask> ClientSession::HandlePacket(std::shared_ptr<Packet> packet) const {
+void ClientSession::HandlePacket(std::shared_ptr<Packet> packet) {
     PacketType type = packet->header.GetType();
 
     switch (type) {
         case PacketType::BROADCAST_MSG: {
+            std::string string;
+            string.resize(packet->header.GetLength());
+            memcpy(string.data(), packet->payload->data(), packet->header.GetLength());
+            LineLogger::GetInstance().WriteLog("[Client Message] ", string);
+            SendPacket(packet);
             break;
         }
         case PacketType::HEADER_ERROR: {
             break;
         }
     }
+    
 }
 
 bool ClientSession::PostRecv(OVERLAPPEDEx& ex) {
@@ -142,7 +148,7 @@ bool ClientSession::TryToClose() {
             return false;
         }
     }
-    LineLogger::GetInstance().WriteLog("[Session Closing] Session is Closing..");
+    LineLogger::GetInstance().WriteLog("[Session Closing] Session is Closing.. SessionID : ", id);
 
     CancelIoEx((HANDLE) sock, nullptr);
 
@@ -152,7 +158,7 @@ bool ClientSession::TryToClose() {
 
     closesocket(sock);
 
-    LineLogger::GetInstance().WriteLog("[Session Closed] Session Successfully Closed.");
+    LineLogger::GetInstance().WriteLog("[Session Closed] Session Successfully Closed. SessionID : ", id);
 
     return true;
 }

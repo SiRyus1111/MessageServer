@@ -3,6 +3,8 @@
 #include "../Session/ClientSession.h"
 
 bool Manager::RegisterClient(std::shared_ptr<ClientSession> client_session, SessionID id) {
+	std::lock_guard<std::mutex> lock(clients_mutex);
+
 	if (clients.find(id) == clients.end()) {
 		return false;
 	}
@@ -13,6 +15,8 @@ bool Manager::RegisterClient(std::shared_ptr<ClientSession> client_session, Sess
 }
 
 bool Manager::RemoveClient(SessionID id) {
+	std::lock_guard<std::mutex> lock(clients_mutex);
+
 	if (clients.find(id) == clients.end()) {
 		return false;
 	}

@@ -12,10 +12,12 @@ void IOCPCore::IoThread() {
 		BOOL CP_pop_res = GetQueuedCompletionStatus(ComPort, &bytes, &unused_com_key, &overlapped, INFINITE);
 
 		// TODO : CP_pop_res에 따른 예외 처리
+		if (closing.load() == true) {
+			return;
+		}
 		if (CP_pop_res == FALSE && overlapped == nullptr) {
 			int err_code = GetLastError();
 			LineLogger::GetInstance().WriteLog("[GQCS() Error] GQCS() Failed. ThreadID : ", std::this_thread::get_id(), ", ErrorCode : ", err_code);
-			// ThreadPool에 CloseClientTask PushTask() 하기
 			continue;
 		}
 
@@ -28,6 +30,7 @@ void IOCPCore::IoThread() {
 			LineLogger::GetInstance().WriteLog("[GQCS() Error] I/O Failed. ThreadID : ", std::this_thread::get_id() ,", ErrorCode : ", err_code);
 			overlapped_ex->owner.reset();
 			// ThreadPool에 CloseClientTask PushTask() 하기
+			session->TryToClose();
 			continue;
 		}
 
@@ -37,6 +40,7 @@ void IOCPCore::IoThread() {
 					// TODO : 상대의 연결 종료에 대한 오류 처리
 					LineLogger::GetInstance().WriteLog("[Disconnect] Client disconnected when header recv. SessionID : ", session->GetID());
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 				overlapped_ex->io_info = IO_INFO::HEADER_RECV;
@@ -50,6 +54,7 @@ void IOCPCore::IoThread() {
 					// TODO : 예외처리
 					LineLogger::GetInstance().WriteLog("[Recv Error] Asynchronous recv function Failed.");
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 				
@@ -62,12 +67,14 @@ void IOCPCore::IoThread() {
 					// TODO : 페이로드 길이 초과에 대한 오류 처리
 					LineLogger::GetInstance().WriteLog("[Protocol Error] Payload length invalid. SessionID : ", session->GetID(), ", Length : ", header->GetLength());
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 				if (overlapped_ex->wsa_buf.len == 0) {
 					// TODO : 페이로드 길이가 0일 때에 대한 예외 상황 처리
 					// 여기는 에코 서버 단계에서는 예외 처리 하지 않음.
 					// (페이로드 길이가 0인 패킷이 존재하지 않는다고 가정.)
+					session->TryToClose(); // 이건 진짜로 임시 처리임..
 					continue;
 				}
 				overlapped_ex->buffer.resize(sizeof(PacketHeader) + header->GetLength());
@@ -80,6 +87,7 @@ void IOCPCore::IoThread() {
 					// TODO : 예외 처리
 					LineLogger::GetInstance().WriteLog("[Recv Error] Asynchronous recv function Failed.");
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 			}
@@ -89,6 +97,8 @@ void IOCPCore::IoThread() {
 				if (bytes == 0) {
 					// TODO : 상대의 연결 종료에 대한 오류 처리
 					LineLogger::GetInstance().WriteLog("[Disconnect] Client disconnected when payload recv. SessionID : ", session->GetID());
+					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 				overlapped_ex->io_info = IO_INFO::PAYLOAD_RECV;
@@ -102,12 +112,13 @@ void IOCPCore::IoThread() {
 					// TODO : 예외 처리
 					LineLogger::GetInstance().WriteLog("[Recv Error] Asynchronous recv function Failed.");
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 			}
 			else {
 				std::shared_ptr<Packet> packet = session->GeneratePacket(overlapped_ex->buffer);
-				std::shared_ptr<ITask> task = session->HandlePacket(packet);
+				session->HandlePacket(packet);
 				// TODO : ThreadPool::PushTask()를 호출하기 위해 IOCPCore와 ThreadPool을 이어야 함..
 
 				overlapped_ex->io_info = IO_INFO::HEADER_RECV;
@@ -122,6 +133,7 @@ void IOCPCore::IoThread() {
 					// TODO : 예외 처리
 					LineLogger::GetInstance().WriteLog("[Recv Error] Asynchronous recv function Failed.");
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 			}
@@ -132,6 +144,7 @@ void IOCPCore::IoThread() {
 					// TODO : 상대의 연결 종료에 대한 오류 처리
 					LineLogger::GetInstance().WriteLog("[Disconnect] Client disconnected when packet send. SessionID : ", session->GetID());
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 				overlapped_ex->io_info = IO_INFO::PACKET_SEND;
@@ -145,6 +158,7 @@ void IOCPCore::IoThread() {
 					// TODO : 예외 처리
 					LineLogger::GetInstance().WriteLog("[Send Error] Asynchronous send function Failed.");
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 			}
@@ -165,6 +179,7 @@ void IOCPCore::IoThread() {
 					// TODO : 예외 처리
 					LineLogger::GetInstance().WriteLog("[Send Error] Asynchronous send function Failed.");
 					// ThreadPool에 CloseClientTask PushTask() 하기
+					session->TryToClose();
 					continue;
 				}
 			}
@@ -173,6 +188,7 @@ void IOCPCore::IoThread() {
 			// TODO : 예외 처리
 			LineLogger::GetInstance().WriteLog("[OverlappedEx Error] IO_INFO Invalid. SessionID : ", session->GetID());
 			// ThreadPool에 CloseClientTask PushTask() 하기
+			session->TryToClose();
 		}
 	}
 }

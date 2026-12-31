@@ -6,5 +6,11 @@
 #include <memory>
 #include <thread>
 
-#include "Packet/Packet.h"
-#include "Utility/LineLogger.h"
+#include "Server/Server.h"
+
+int main() {
+    Server server;
+    server.ServerRun();
+
+    return 0;
+}

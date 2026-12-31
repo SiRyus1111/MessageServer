@@ -51,6 +51,9 @@ public:
 		closing.store(true);
 
 		// TODO : 여기에 모든 스레드들을 종료시키는 트리거를 놓아야 함..
+		for (int i = 0; i < threads.size(); i++) {
+			PostQueuedCompletionStatus(ComPort, 0, 0, nullptr);
+		}
 
 		for (std::thread& thread : threads) {
 			if (thread.joinable()) {

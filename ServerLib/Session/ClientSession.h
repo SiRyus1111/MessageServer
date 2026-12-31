@@ -55,7 +55,7 @@ public:
 	}
 
 	std::shared_ptr<Packet> GeneratePacket(std::vector<std::byte>& byte_array) const;
-	std::shared_ptr<ITask> HandlePacket(std::shared_ptr<Packet> packet) const;
+	void HandlePacket(std::shared_ptr<Packet> packet); // 추후 const 붙임
 	bool PostSend(OVERLAPPEDEx& ex); // IoThread 전용
 	bool PostRecv(OVERLAPPEDEx& ex); // IoThread 전용
 
