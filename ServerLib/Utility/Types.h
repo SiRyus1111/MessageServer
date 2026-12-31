@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <memory>
 
+inline const char* SERVER_IP = "127.0.0.1"; // 루프백 주소
+
 using SessionID = uint64_t;
 
 const int32_t MAX_NICKNAME_LENGTH = 32;

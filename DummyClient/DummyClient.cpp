@@ -2,161 +2,30 @@
 #include <Winsock2.h>
 #include <WS2tcpip.h>
 #include <string>
+#include <limits>
 
 #include "Packet/Packet.h"
+#include "TestScenarios.h"
 
-const char* SERVER_IP = "127.0.0.1"; // 루프백 주소
+int main()
+{
+    int mode;
+    std::cout << "mode : ";
+    std::cin >> mode;
+    std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
 
-int success_count = 0;
+    switch (mode)
+    {
+    case 1:
+        RunInteractive();
+        break;
 
-int main() {
-	WSADATA wsa;
-	if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-		std::cout << "WSAStartup() Failed. errCode : " << WSAGetLastError() << '\n';
-		return 1;
-	}
-	std::cout << "WSAStartup() Success.\n";
+    case 2:
+        RunMessageTest();
+        break;
 
-	SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-	if (sock == INVALID_SOCKET) {
-		std::cout << "socket() Failed. errCode : " << WSAGetLastError() << '\n';
-		WSACleanup();
-		return 1;
-	}
-	std::cout << "socket() Success.\n";
-
-	sockaddr_in addr{};
-	addr.sin_family = AF_INET;
-	addr.sin_port = htons(SERVER_PORT);
-	uint32_t server_addr;
-	if (inet_pton(AF_INET, SERVER_IP, &server_addr) != 1) {
-		std::cout << "inet_pton() Failed. errCode : " << WSAGetLastError() << '\n';
-		closesocket(sock);
-		WSACleanup();
-		return 1;
-	}
-	addr.sin_addr.s_addr = server_addr;
-
-	if (connect(sock, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
-		std::cout << "connect() Failed. errCode : " << WSAGetLastError() << '\n';
-		closesocket(sock);
-		WSACleanup();
-		return 1;
-	}
-	std::cout << "connect() Success.\n";
-
-	// 1. 입력을 받는다.
-	// 2. 헤더를 만들고 입력받은 것들을 페이로드로 복사한다.
-	// 3. 헤더를 송신한다.
-	// 4. 페이로드를 송신한다.
-	// 5. 헤더를 수신한다.
-	// 6. 헤더를 읽은 정보를 바탕으로 페이로드를 수신한다.
-	// 7. 메시지를 출력한다.
-
-	for (int i = 0; i < 100000; i++) {
-		std::string input = "TEST MESSAGE ";
-		input += std::to_string(i);
-		PacketHeader header(PacketType::BROADCAST_MSG, input.size());
-
-		int header_sent_bytes = 0;
-		int header_send_bytes = sizeof(PacketHeader);
-		
-		while (header_send_bytes != 0) {
-			int send_res = send(sock, (char*)&header + header_sent_bytes, header_send_bytes , 0);
-			if (send_res == SOCKET_ERROR) {
-				std::cout << "send() failed. errCode : " << WSAGetLastError() << '\n';
-				closesocket(sock);
-				WSACleanup();
-				return 1;
-			}
-			
-			header_sent_bytes += send_res;
-			header_send_bytes -= send_res;
-		}
-
-		int payload_sent_bytes = 0;
-		int payload_send_bytes = header.GetLength();
-
-		while (payload_send_bytes != 0) {
-			int send_res = send(sock, (char*)input.data() + payload_sent_bytes, payload_send_bytes, 0);
-			if (send_res == SOCKET_ERROR) {
-				std::cout << "send() failed. errCode : " << WSAGetLastError() << '\n';
-				closesocket(sock);
-				WSACleanup();
-				return 1;
-			}
-
-			payload_sent_bytes += send_res;
-			payload_send_bytes -= send_res;
-		}
-
-
-		PacketHeader recv_header{};
-		
-		int header_recvd_bytes = 0;
-		int header_recv_bytes = sizeof(PacketHeader);
-
-		while (header_recv_bytes != 0) {
-			int recv_res = recv(sock, (char*)&recv_header + header_recvd_bytes, header_recv_bytes, 0);
-			if (recv_res == SOCKET_ERROR) {
-				std::cout << "recv() Failed. errCode : " << WSAGetLastError() << '\n';
-				closesocket(sock);
-				WSACleanup();
-				return 1;
-			}
-			else if (recv_res == 0) {
-				std::cout << "server Disconnect.\n";
-				closesocket(sock);
-				WSACleanup();
-				return 1;
-			}
-
-			header_recvd_bytes += recv_res;
-			header_recv_bytes -= recv_res;
-		}
-
-
-		int payload_recvd_bytes = 0;
-		int payload_recv_bytes = recv_header.GetLength();
-
-		std::string buffer;
-		buffer.resize(payload_recv_bytes);
-
-		while (payload_recv_bytes != 0) {
-			int recv_res = recv(sock, (char*)buffer.data() + payload_recvd_bytes, payload_recv_bytes, 0);
-			if (recv_res == SOCKET_ERROR) {
-				std::cout << "recv() Failed. errCode : " << WSAGetLastError() << '\n';
-				closesocket(sock);
-				WSACleanup();
-				return 1;
-			}
-			else if (recv_res == 0) {
-				std::cout << "server Disconnect.\n";
-				
-				closesocket(sock);
-				WSACleanup();
-				return 1;
-			}
-
-			payload_recvd_bytes += recv_res;
-			payload_recv_bytes -= recv_res;
-		}
-		if (i % 10000 == 0) {
-			std::cout << "[Echo] " << buffer << '\n';
-		}
-		if (buffer != input) {
-			std::cout << "[Fail]" << i <<"\n";
-			break;
-		}
-		else {
-			success_count++;
-		}
-	}
-	std::cout << "성공: " << success_count << " / 100000\n";
-
-	closesocket(sock);
-	WSACleanup();
-
-	return 0;
-	
+    case 3:
+        RunSimpleConnectionTest();
+        break;
+    }
 }

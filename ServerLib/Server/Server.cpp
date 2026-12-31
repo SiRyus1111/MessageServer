@@ -76,7 +76,7 @@ void Server::ServerRun() {
 					CloseServer(server_sock);
 					return;
 				}
-				Sleep(50);
+				Sleep(1);
 			}
 		}
 

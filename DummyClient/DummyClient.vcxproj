@@ -132,11 +132,17 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="DummyClient.cpp" />
+    <ClCompile Include="TestCases\Interactive.cpp" />
+    <ClCompile Include="TestCases\MessageTest.cpp" />
+    <ClCompile Include="TestCases\SimpleConnectionTest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ServerLib\ServerLib.vcxproj">
       <Project>{118bd7c3-708c-45b9-bf76-7728692cc991}</Project>
     </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="TestScenarios.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
