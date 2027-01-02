@@ -20,6 +20,8 @@ void ThreadPool::WorkerThread() {
 
 		task->Execute();
 	}
+
+	return;
 }
 
 void ThreadPool::PushTask(std::shared_ptr<ITask> task) {
@@ -32,9 +34,11 @@ void ThreadPool::PushTask(std::shared_ptr<ITask> task) {
 		tasks.push(task);
 	}
 	cv.notify_one();
+
+	return;
 }
 
-void ThreadPool::CloseThreadPool() {
+ThreadPool::~ThreadPool() {
 	{
 		std::lock_guard<std::mutex> lock(mtx);
 		closing = true;
@@ -46,4 +50,6 @@ void ThreadPool::CloseThreadPool() {
 			thread.join();
 		}
 	}
+
+	return;
 }

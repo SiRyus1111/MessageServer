@@ -23,11 +23,7 @@ public:
 			threads[i] = std::thread(&ThreadPool::WorkerThread, this);
 		}
 	}
-	~ThreadPool() {
-
-	}
-
-	void CloseThreadPool();
+	~ThreadPool();
 
 	void WorkerThread();
 	void PushTask(std::shared_ptr<ITask> task);
