@@ -9,3 +9,11 @@
 
 - `IoThread` 예외처리하기
 - `ClientSession`의 `GeneratePacket()` / `HandlePacket()` 함수 작성하기
+
+## 1차 목표
+
+- 서버 초반 빌드업 코드 짜기 - 거의 다 짬
+- `IOCPCore::IoThread()` 예외 처리하기 - 거의 다 함
+- 송수신부 로그 전부 작성하기 - 거의 다 함
+- `ClientSession`의 `GeneratePacket()` / `HandlePacket()` 함수 에코만 가능하게 작성하기 - 거의 다 함
+- 클라이언트는 다른 프로젝트에서 복붙해오기
