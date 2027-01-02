@@ -25,6 +25,9 @@ int main()
         break;
 
     case 3:
+        RunMultiMessageTest();
+        break;
+    case 4:
         RunSimpleConnectionTest();
         break;
     }

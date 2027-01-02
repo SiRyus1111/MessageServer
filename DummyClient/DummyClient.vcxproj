@@ -134,6 +134,7 @@
     <ClCompile Include="DummyClient.cpp" />
     <ClCompile Include="TestCases\Interactive.cpp" />
     <ClCompile Include="TestCases\MessageTest.cpp" />
+    <ClCompile Include="TestCases\MultiMessageTest.cpp" />
     <ClCompile Include="TestCases\SimpleConnectionTest.cpp" />
   </ItemGroup>
   <ItemGroup>
