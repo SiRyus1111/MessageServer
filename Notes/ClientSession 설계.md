@@ -13,9 +13,8 @@
 
 - 매니저를 참조하기 위한 `weak_ptr`
   - 해당 변수는 메인 스레드가 초기화함
-- 소켓을 감싼 객체
-  - 해당 변수는 메인 스레드가 초기화함
-- **한 스레드만 송신을 하게 하기 위한 `is_sending` 플래그**
+- 소켓 객체
+- 한 스레드만 송신을 하게 하기 위한 `is_sending` 플래그
 - 송신 큐(`send_queue`)
 - 송신 큐와 `is_sending`을 보호하기 위한 `std::mutex`
 - 해당 세션의 종료 상황을 나타내는 `std::atomic` 변수
@@ -24,20 +23,22 @@
 - 종료 상태를 나타내기 위한 `closing`
 - 비동기 I/O 함수를 원자적으로 실행할 수 있게 해주는 `io_lifecycle_mutex`
 - 비동기 I/O 전용 `OVERLAPPEDEx` 객체 `send_overlapped_ex` / `recv_overlapped_ex`
-
-(락은 무조건 밖 -> 안으로 잠금.)
+- 고유한 세션 ID인 `id`
 
 (멤버 함수)
 
 - `ThreadPool`에서 해당 클라이언트로 송신한다는 의미의 추상화 함수 `SendPacket()`
 - 한 스레드만 종료 절차를 수행할 수 있게 해주는 `TryToClose()`
-- 각 클라이언트 별 예외 핸들러(`HandleException()`)
 - 패킷을 생성하는 함수(`GeneratePacket()`)
 - 패킷 핸들러(패킷을 `ITask`로 바꿔주는 함수)(`HandlePacket()`)
 - 매니저에 등록하는 함수(`RegisterToManager()`)
+- 첫 `WSARecv()`에서 사용할 `recv_overlapped_ex` 객체를 얻기 위한 `GetOriginalRecvOverlappedEx()`
 - 비동기 I/O 종료 통지를 위한 설계에서 필요한
   - `PostSend()`
   - `PostRecv()`
+- Getter 함수들
+  - `GetSock()`
+  - `GetID()`
 
 `Recv()`는 `ClientSession`이 아닌 `IOCPCore`에서 해당 `ClientSession`의 `shared_ptr`을 가진 상태로 수행합니다.
 
@@ -57,6 +58,7 @@
 `ClientSession`은 오직
 
 - `Manager`
+- `ClientSession::PostSend()` / `ClientSession::PostRecv()`
 
 에서만 수명을 보장합니다.
 
@@ -74,11 +76,7 @@
 해당 `ClientSession`을 관리 목록에서 제거함으로써
 해당 `ClientSession`을 물리적으로 메모리에서 해제합니다.
 
-#### 수명 보장의 예외 사항
+그리고 `PostSend()` / `PostRecv()`는 비동기 I/O 작업 중 `ClientSession`의 `OVERLAPPEDEx` 객체들이 사라지지 않게 하기 위해
+별도의 `shared_ptr`로 `ClientSession`을 소유합니다.
 
-기본적으로는 `Manager`가 `ClientSession`의 수명을 보장하지만,
-IOCP / Overlapped I/O를 도입하면 
-해당 `ClientSession`이 `WSASend()` / `WSARecv()`를 수행하는 동안 파괴되디 않아야 합니다.
-
-즉, `Manager` 뿐만 아니라 송 / 수신 스레드에서도 일시적으로 `shared_ptr`를 들고 있게 됩니다.
-해당 `shared_ptr`은 해당 `ClientSession`에 대한 송 / 수신을 끝내는 것으로 소멸합니다.
+물론 이 경우, 송수신을 종료해야하는 상태일 때는 `reset()`합니다.

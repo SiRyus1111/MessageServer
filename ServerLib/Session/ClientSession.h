@@ -43,6 +43,11 @@ public:
 	const SOCKET& GetSock() {
 		return sock;
 	}
+
+	// Getter 함수들
+	SessionID GetID() const {
+		return id;
+	}
 	
 	bool SendPacket(std::shared_ptr<Packet> packet); // ThreadPool 전용
 	bool TryGetNextSendPacket(std::vector<std::byte>& buffer);
@@ -54,15 +59,11 @@ public:
 
 	std::shared_ptr<Packet> GeneratePacket(std::vector<std::byte>& byte_array) const;
 	void HandlePacket(std::shared_ptr<Packet> packet); // 추후 const 붙임
+
 	bool PostSend(OVERLAPPEDEx& ex); // IoThread 전용
 	bool PostRecv(OVERLAPPEDEx& ex); // IoThread 전용
 
 	bool TryToClose();
 
 	void RegisterToManager(std::shared_ptr<Manager> manager_sp);
-
-	// Getter 함수들
-	SessionID GetID() const {
-		return id;
-	}
 };
