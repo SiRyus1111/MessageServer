@@ -28,6 +28,8 @@ bool ClientSession::SendPacket(std::shared_ptr<Packet> packet) {
         bool res = PostSend(*ex);
 
         if (res == false) {
+            lock.lock();
+            is_sending = false;
             return false;
         }
     }
@@ -75,7 +77,10 @@ void ClientSession::HandlePacket(std::shared_ptr<Packet> packet) {
             // string.resize(packet->header.GetLength());
             // memcpy(string.data(), packet->payload->data(), packet->header.GetLength());
             // LineLogger::GetInstance().WriteLog("[Client Message] ", string);
-            SendPacket(packet);
+            bool send_res = SendPacket(packet);
+            if (send_res == false) {
+                TryToClose();
+            }
             break;
         }
         case PacketType::HEADER_ERROR: {
